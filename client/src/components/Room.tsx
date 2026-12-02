@@ -5,6 +5,9 @@ import type { Session } from '../lib/types';
 import { useMeeting } from '../hooks/useMeeting';
 import { useOllama } from '../hooks/useOllama';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { useAssistant } from '../hooks/useAssistant';
+import { buildNotesMarkdown, downloadText } from '../lib/notes';
+import EndScreen from './EndScreen';
 import VideoGrid from './VideoGrid';
 import type { TileData } from './VideoTile';
 import ControlBar, { type PanelId } from './ControlBar';
@@ -21,13 +24,21 @@ interface Props {
 export default function Room({ session, onLeave }: Props) {
   const m = useMeeting(session);
   const ollama = useOllama();
+  const assistant = useAssistant(ollama.config, m.transcript, m.chat, ollama.recheck);
   const [open, setOpen] = useState<Set<PanelId>>(new Set());
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [ended, setEnded] = useState(false);
 
-  const joined = m.status === 'joined';
+  const joined = m.status === 'joined' && !ended;
   // Transcribe only our own mic, only while unmuted and joined; every client labels its own speech.
   const speech = useSpeechRecognition(joined && m.audioOn, m.sendTranscript);
+
+  const exportNotes = () =>
+    downloadText(
+      `meeting-${session.roomId}-${new Date().toISOString().slice(0, 10)}.md`,
+      buildNotesMarkdown({ roomId: session.roomId, transcript: m.transcript, chat: m.chat, cards: assistant.cards }),
+    );
 
   const peers = useMemo(() => Object.values(m.peers), [m.peers]);
   const selfKey = m.selfId ?? 'me';
@@ -53,8 +64,10 @@ export default function Room({ session, onLeave }: Props) {
   }, []);
 
   const leave = () => {
-    m.leave(); // release camera/mic immediately, then navigate away
-    onLeave();
+    m.leave(); // release camera/mic immediately
+    // If anything was said or typed, offer an automatic summary + notes before going back to the lobby.
+    if (m.status === 'joined' && m.transcript.length + m.chat.length > 0) setEnded(true);
+    else onLeave();
   };
 
   const copy = async () => {
@@ -64,6 +77,12 @@ export default function Room({ session, onLeave }: Props) {
   };
 
   const back = <button className="btn btn-primary" onClick={onLeave}>Back to lobby</button>;
+
+  if (ended) {
+    return (
+      <EndScreen roomId={session.roomId} assistant={assistant} status={ollama.status} transcript={m.transcript} chat={m.chat} onDone={onLeave} />
+    );
+  }
 
   if (m.status === 'full') {
     return (
@@ -129,6 +148,9 @@ export default function Room({ session, onLeave }: Props) {
         {open.has('chat') && <ChatPanel messages={m.chat} selfId={m.selfId} onSend={m.sendChat} onClose={() => togglePanel('chat')} />}
         {open.has('ai') && (
           <AiPanel
+            assistant={assistant}
+            onShare={m.sendChat}
+            onExport={exportNotes}
             transcript={m.transcript}
             chat={m.chat}
             selfId={m.selfId}

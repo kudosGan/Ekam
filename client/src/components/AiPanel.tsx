@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Settings, Send, ListChecks, FileText, Loader2, Square, Mic } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Settings, Send, ListChecks, FileText, Loader2, Square, Mic, Download, MessageSquareShare } from 'lucide-react';
 import type { ChatMessage, TranscriptEntry } from '../lib/types';
-import { streamChat, type LlmMessage, type OllamaConfig, type OllamaStatus } from '../lib/ollama';
-import { PROMPTS, SYSTEM_PROMPT, buildMeetingContext } from '../lib/context';
+import type { OllamaConfig, OllamaStatus } from '../lib/ollama';
+import type { Assistant } from '../hooks/useAssistant';
 import PanelShell from './PanelShell';
 import SettingsModal from './SettingsModal';
 
 interface Props {
+  assistant: Assistant;
   transcript: TranscriptEntry[];
   chat: ChatMessage[];
   selfId: string | null;
@@ -15,15 +16,9 @@ interface Props {
   setConfig: (c: OllamaConfig) => void;
   recheck: () => void;
   speech: { supported: boolean; listening: boolean; error: string | null };
+  onShare: (text: string) => void;
+  onExport: () => void;
   onClose: () => void;
-}
-
-interface Card {
-  id: number;
-  title: string;
-  text: string;
-  pending: boolean;
-  error?: boolean;
 }
 
 const STATUS_UI = {
@@ -33,76 +28,49 @@ const STATUS_UI = {
   offline: { dot: 'bg-red-500', label: 'Ollama unreachable' },
 } as const;
 
-export default function AiPanel({ transcript, chat, selfId, config, status, setConfig, recheck, speech, onClose }: Props) {
-  const [cards, setCards] = useState<Card[]>([]);
-  const [history, setHistory] = useState<LlmMessage[]>([]); // private Q&A thread
+export default function AiPanel({ assistant, transcript, chat, selfId, config, status, setConfig, recheck, speech, onShare, onExport, onClose }: Props) {
+  const { cards, busy, summarize, actionItems, ask, stop } = assistant;
   const [question, setQuestion] = useState('');
-  const [busy, setBusy] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
-  const idRef = useRef(0);
+  const [shared, setShared] = useState<number | null>(null);
   const feedEndRef = useRef<HTMLDivElement>(null);
   const cardsEndRef = useRef<HTMLDivElement>(null);
 
-  // Abort any in-flight generation when the panel closes / unmounts.
-  useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => feedEndRef.current?.scrollIntoView({ block: 'end' }), [transcript.length]);
   useEffect(() => cardsEndRef.current?.scrollIntoView({ block: 'end' }), [cards]);
 
   const ui = STATUS_UI[status.state];
   const canRun = status.state === 'online' && !busy;
   const hasContent = transcript.length + chat.length > 0;
-  const context = useMemo(() => buildMeetingContext(transcript, chat), [transcript, chat]);
 
-  const run = async (title: string, userPrompt: string, opts?: { keepHistory?: boolean }) => {
-    const id = ++idRef.current;
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    setBusy(true);
-    setCards((c) => [...c, { id, title, text: '', pending: true }]);
-
-    const meetingLog = context || '(Nothing has been said yet.)';
-    const messages: LlmMessage[] = [
-      { role: 'system', content: `${SYSTEM_PROMPT}\n\n=== MEETING LOG ===\n${meetingLog}\n=== END LOG ===` },
-      ...(opts?.keepHistory ? history : []),
-      { role: 'user', content: userPrompt },
-    ];
-
-    const patch = (p: Partial<Card>) => setCards((cs) => cs.map((c) => (c.id === id ? { ...c, ...p } : c)));
-    try {
-      const full = await streamChat(config, messages, (_t, f) => patch({ text: f }), ctrl.signal);
-      patch({ pending: false });
-      if (opts?.keepHistory) setHistory((h) => [...h, { role: 'user', content: userPrompt } as LlmMessage, { role: 'assistant', content: full } as LlmMessage].slice(-12));
-    } catch (e) {
-      const aborted = (e as Error).name === 'AbortError';
-      patch({ pending: false, error: !aborted, text: aborted ? '(stopped)' : `Error: ${(e as Error).message}` });
-    } finally {
-      setBusy(false);
-      recheck();
-    }
-  };
-
-  const ask = (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const q = question.trim();
     if (!q || !canRun) return;
     setQuestion('');
-    void run(`You: ${q}`, q, { keepHistory: true });
+    void ask(q);
+  };
+
+  const share = (id: number, title: string, text: string) => {
+    onShare(`🦙 Llama — ${title}\n${text}`);
+    setShared(id);
+    window.setTimeout(() => setShared((s) => (s === id ? null : s)), 1500);
   };
 
   return (
     <>
       <PanelShell
-        title={
-          <span className="flex items-center gap-2">
-            Llama AI Companion
-          </span>
-        }
+        title="Llama AI Companion"
         onClose={onClose}
         actions={
-          <button onClick={() => setShowSettings(true)} aria-label="Llama settings" className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white">
-            <Settings size={16} />
-          </button>
+          <>
+            <button onClick={onExport} aria-label="Download meeting notes" title="Download meeting notes (.md)" className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white">
+              <Download size={16} />
+            </button>
+            <button onClick={() => setShowSettings(true)} aria-label="Llama settings" className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white">
+              <Settings size={16} />
+            </button>
+          </>
         }
       >
         {/* Status */}
@@ -146,10 +114,10 @@ export default function AiPanel({ transcript, chat, selfId, config, status, setC
 
         {/* One-click actions */}
         <div className="grid grid-cols-2 gap-2 border-b border-surface-border p-3">
-          <button className="btn btn-ghost !px-2 text-xs" disabled={!canRun || !hasContent} onClick={() => run('Summary so far', PROMPTS.summarize)}>
+          <button className="btn btn-ghost !px-2 text-xs" disabled={!canRun || !hasContent} onClick={() => void summarize()}>
             <FileText size={14} /> Summarize So Far
           </button>
-          <button className="btn btn-ghost !px-2 text-xs" disabled={!canRun || !hasContent} onClick={() => run('Action items', PROMPTS.actionItems)}>
+          <button className="btn btn-ghost !px-2 text-xs" disabled={!canRun || !hasContent} onClick={() => void actionItems()}>
             <ListChecks size={14} /> Extract Action Items
           </button>
         </div>
@@ -158,22 +126,40 @@ export default function AiPanel({ transcript, chat, selfId, config, status, setC
         <div className="min-h-[8rem] flex-1 space-y-3 p-3">
           {cards.length === 0 && (
             <p className="text-center text-xs text-neutral-500">
-              Results and your private questions appear here. Only you see them — nothing is sent to other participants.
+              Results and your private questions appear here. Only you see them until you choose to share one with the room.
             </p>
           )}
           {cards.map((c) => (
-            <div key={c.id} className={`rounded-lg p-3 text-sm ${c.title.startsWith('You:') ? 'bg-blue-600/20' : 'bg-surface-raised'}`}>
+            <div key={c.id} className={`rounded-lg p-3 text-sm ${c.kind === 'question' ? 'bg-blue-600/20' : 'bg-surface-raised'}`}>
               <p className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
-                {c.title}
+                <span className="flex-1 truncate">{c.title}</span>
                 {c.pending && <Loader2 size={12} className="animate-spin" />}
+                {!c.pending && !c.error && c.kind !== 'question' && c.text && (
+                  <button
+                    onClick={() => share(c.id, c.title, c.text)}
+                    className="flex items-center gap-1 rounded px-1 normal-case text-neutral-400 hover:bg-neutral-700 hover:text-white"
+                    title="Post this to the meeting chat for everyone"
+                  >
+                    <MessageSquareShare size={12} /> {shared === c.id ? 'Shared' : 'Share'}
+                  </button>
+                )}
               </p>
               <p className={`whitespace-pre-wrap break-words ${c.error ? 'text-red-300' : 'text-neutral-100'}`}>{c.text || (c.pending ? '…' : '')}</p>
+              {/* Answers to private questions can be shared too, since the asker decides */}
+              {c.kind === 'question' && !c.pending && !c.error && c.text && (
+                <button
+                  onClick={() => share(c.id, c.title.replace(/^You:\s*/, 'Q: '), c.text)}
+                  className="mt-2 flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white"
+                >
+                  <MessageSquareShare size={12} /> {shared === c.id ? 'Shared' : 'Share answer with room'}
+                </button>
+              )}
             </div>
           ))}
           <div ref={cardsEndRef} />
         </div>
 
-        <form onSubmit={ask} className="sticky bottom-0 flex gap-2 border-t border-surface-border bg-surface p-3">
+        <form onSubmit={submit} className="sticky bottom-0 flex gap-2 border-t border-surface-border bg-surface p-3">
           <input
             className="input"
             placeholder="Ask Llama… e.g. What did Sarah say about the deadline?"
@@ -182,7 +168,7 @@ export default function AiPanel({ transcript, chat, selfId, config, status, setC
             disabled={status.state !== 'online'}
           />
           {busy ? (
-            <button type="button" className="btn btn-ghost px-3" onClick={() => abortRef.current?.abort()} aria-label="Stop">
+            <button type="button" className="btn btn-ghost px-3" onClick={stop} aria-label="Stop">
               <Square size={16} />
             </button>
           ) : (

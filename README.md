@@ -67,6 +67,8 @@ Ollama endpoint and model tag are changed in the app (AI panel → gear icon) an
 - Host (first in the room, transfers when they leave): mute one / mute all / remove — enforced on the server.
 - Auto-reconnect: if the connection drops, the call is rebuilt automatically; failed ICE paths restart themselves.
 - Llama panel: live speaker-labeled transcript, Summarize, Action Items, private Ask Llama, reachability status + settings.
+- Share any Llama result (or answer) to the meeting chat with one click; download meeting notes (summary, transcript, chat) as Markdown.
+- When you leave a meeting that had speech or chat, an end screen auto-generates a summary + action items (if Ollama is up) and offers the notes download.
 
 ## Notes / limits
 - **Speech-to-text** uses the Web Speech API: Chrome/Edge only; Chrome sends audio to its vendor's speech service
