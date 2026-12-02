@@ -15,7 +15,7 @@ function load(): OllamaConfig {
 }
 
 /** Persisted Ollama endpoint/model + a health poll (every 10s while mounted). */
-export function useOllama() {
+export function useOllama(enabled = true) {
   const [config, setConfigState] = useState<OllamaConfig>(load);
   const [status, setStatus] = useState<OllamaStatus>({ state: 'checking', models: [] });
   const [tick, setTick] = useState(0);
@@ -28,6 +28,7 @@ export function useOllama() {
   const recheck = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
+    if (!enabled) return; // assistant switched off: no health checks, no requests to Ollama
     const ctrl = new AbortController();
     const run = () => {
       checkOllama(config, ctrl.signal)
@@ -40,7 +41,7 @@ export function useOllama() {
       ctrl.abort();
       window.clearInterval(id);
     };
-  }, [config, tick]);
+  }, [config, tick, enabled]);
 
   return { config, setConfig, status, recheck };
 }

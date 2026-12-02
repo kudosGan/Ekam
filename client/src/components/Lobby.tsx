@@ -178,7 +178,7 @@ export default function Lobby({ prefill, onJoin }: Props) {
             <p className="mt-1 text-xs text-neutral-500">
               <span lang="sa">Ekam</span> means &ldquo;one&rdquo; in Sanskrit.
             </p>
-            <p className="mt-3 text-sm text-neutral-400">Small meetings (up to {MAX_PARTICIPANTS} people) with a private local MurphyGAN assistant.</p>
+            <p className="mt-3 text-sm text-neutral-400">Small meetings (up to {MAX_PARTICIPANTS} people) with the MurphyGAN assistant coming soon.</p>
           </div>
 
           {prefill.notice && (

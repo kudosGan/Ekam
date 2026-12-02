@@ -411,10 +411,34 @@ body {
 .art-still *::after {
   animation: none !important;
 }
+.art-still .rh-lines,
 .art-still .art-heart,
 .art-still .art-star,
 .art-still .art-waves,
 .art-still .art-anger,
 .art-still .art-crumb {
   display: none;
+}
+
+/* raise-hand picture */
+.rh-bob {
+  transform-origin: 50% 100%;
+  animation: rhbob 0.55s ease-in-out infinite alternate;
+}
+.rh-lines path {
+  animation: rhline 0.55s ease-in-out infinite alternate;
+}
+.rh-lines .l2 {
+  animation-delay: 0.15s;
+}
+.rh-lines .l3 {
+  animation-delay: 0.3s;
+}
+@keyframes rhbob {
+  from { transform: translateY(0) rotate(-2.5deg); }
+  to { transform: translateY(-3%) rotate(2.5deg); }
+}
+@keyframes rhline {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }

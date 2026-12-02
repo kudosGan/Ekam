@@ -3,6 +3,7 @@ import { Download, Loader2 } from 'lucide-react';
 import type { Assistant } from '../hooks/useAssistant';
 import type { OllamaStatus } from '../lib/ollama';
 import type { ChatMessage, TranscriptEntry } from '../lib/types';
+import { AI_ENABLED } from '../lib/config';
 import { buildNotesMarkdown, downloadText } from '../lib/notes';
 
 interface Props {
@@ -20,7 +21,7 @@ export default function EndScreen({ roomId, assistant, status, transcript, chat,
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current || status.state !== 'online') return;
+    if (!AI_ENABLED || started.current || status.state !== 'online') return;
     started.current = true;
     void (async () => {
       if (!cards.some((c) => c.kind === 'summary' && !c.error)) await summarize();
@@ -44,8 +45,8 @@ export default function EndScreen({ roomId, assistant, status, transcript, chat,
           </p>
         </div>
 
-        {status.state === 'checking' && <p className="text-sm text-neutral-400">Checking for MurphyGAN…</p>}
-        {status.state !== 'online' && status.state !== 'checking' && (
+        {AI_ENABLED && status.state === 'checking' && <p className="text-sm text-neutral-400">Checking for MurphyGAN…</p>}
+        {AI_ENABLED && status.state !== 'online' && status.state !== 'checking' && (
           <p className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-300">
             MurphyGAN isn&apos;t available ({status.state === 'offline' ? 'Ollama unreachable' : 'model not installed'}), so no automatic summary. You can still download the raw notes.
           </p>

@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, PhoneOff, Hand, Settings2, Sun, Moon } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, PhoneOff, Settings2, Sun, Moon } from 'lucide-react';
+import RaiseHandArt from './RaiseHandArt';
 import ReactionArt, { ART_REACTIONS } from './ReactionArt';
 import DeviceMenu from './DeviceMenu';
 
@@ -87,7 +88,7 @@ export default function ControlBar(p: Props) {
           </Btn>
         )}
         <Btn label={p.handUp ? 'Lower Hand' : 'Raise Hand'} active={p.handUp} onClick={p.onToggleHand}>
-          <Hand size={20} />
+          <RaiseHandArt size={26} animated={p.handUp} />
         </Btn>
         <Btn label="React" active={menu === 'reactions'} onClick={() => setMenu(menu === 'reactions' ? null : 'reactions')}>
           <img src="/react-icon.png" alt="" className="h-5 w-5 rounded-full object-cover" />

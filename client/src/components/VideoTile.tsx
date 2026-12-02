@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crown, Hand, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
+import { Crown, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
+import RaiseHandArt from './RaiseHandArt';
 import ReactionArt, { isArtReaction } from './ReactionArt';
 import { useSpeaking } from '../hooks/useSpeaking';
 
@@ -91,8 +92,8 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
       )}
 
       {hand && (
-        <div className="absolute left-2 top-2 rounded-full bg-amber-400 p-1.5 text-black shadow" title="Hand raised">
-          <Hand size={compact ? 12 : 16} />
+        <div className="absolute left-2 top-2 rounded-xl bg-white/90 p-0.5 shadow" title="Hand raised">
+          <RaiseHandArt size={compact ? 30 : 52} />
         </div>
       )}
 

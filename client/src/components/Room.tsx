@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, UserPlus, WifiOff } from 'lucide-react';
-import { APP_NAME, MAX_PARTICIPANTS, TAGLINE } from '../lib/config';
+import { AI_ENABLED, APP_NAME, MAX_PARTICIPANTS, TAGLINE } from '../lib/config';
 import type { AuthError, Session } from '../lib/types';
 import InviteModal from './InviteModal';
 import { useMeeting } from '../hooks/useMeeting';
@@ -15,6 +15,7 @@ import type { TileData } from './VideoTile';
 import ControlBar, { type PanelId } from './ControlBar';
 import ParticipantsPanel from './ParticipantsPanel';
 import ChatPanel from './ChatPanel';
+import ComingSoonPanel from './ComingSoonPanel';
 import AiPanel from './AiPanel';
 import StatusScreen from './StatusScreen';
 
@@ -28,7 +29,7 @@ interface Props {
 
 export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFail }: Props) {
   const m = useMeeting({ ...session, onAuthError: onAuthFail });
-  const ollama = useOllama();
+  const ollama = useOllama(AI_ENABLED);
   const assistant = useAssistant(ollama.config, m.transcript, m.chat, ollama.recheck);
   const [open, setOpen] = useState<Set<PanelId>>(new Set());
   const [pinnedId, setPinnedId] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
 
   const joined = m.status === 'joined' && !ended;
   // Transcribe only our own mic, only while unmuted and joined; every client labels its own speech.
-  const speech = useSpeechRecognition(joined && m.audioOn, m.sendTranscript);
+  const speech = useSpeechRecognition(AI_ENABLED && joined && m.audioOn, m.sendTranscript);
 
   const exportNotes = () =>
     downloadText(
@@ -163,7 +164,8 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
           />
         )}
         {open.has('chat') && <ChatPanel messages={m.chat} selfId={m.selfId} onSend={m.sendChat} onClose={() => togglePanel('chat')} />}
-        {open.has('ai') && (
+        {open.has('ai') && !AI_ENABLED && <ComingSoonPanel onClose={() => togglePanel('ai')} />}
+        {open.has('ai') && AI_ENABLED && (
           <AiPanel
             assistant={assistant}
             onShare={m.sendChat}

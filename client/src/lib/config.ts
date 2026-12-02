@@ -23,6 +23,12 @@ export const ICE_SERVERS: RTCIceServer[] = [
 export const APP_NAME = 'Ekam';
 export const TAGLINE = 'One platform. Everyone connected.';
 
+/**
+ * MurphyGAN (the local Ollama assistant) is not ready yet. While false, the app never contacts Ollama, never starts
+ * speech recognition and never sends transcript lines, so it adds no load to a meeting. Set true to bring it back.
+ */
+export const AI_ENABLED = false;
+
 export const MAX_PARTICIPANTS = 12; // keep in sync with server/src/rooms.js
 
 export function newRoomId(): string {
