@@ -43,6 +43,23 @@ body,
 #root {
   height: 100%;
 }
+/* mobile browsers: the visible height changes with the address bar, so prefer dvh */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+body {
+  overscroll-behavior: none;
+}
+@media (max-width: 640px) {
+  /* 16px+ inputs stop iOS Safari from zooming the page on focus */
+  .input {
+    font-size: 16px;
+  }
+}
 
 body {
   margin: 0;

@@ -116,7 +116,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
 
   return (
     <div className="flex h-full flex-col bg-neutral-950">
-      <header className="flex items-center justify-between border-b border-surface-border px-4 py-2 text-sm">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-surface-border px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-sm sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <img src="/logo.png" alt="" className="h-8 w-8 shrink-0 rounded-md" />
           <div className="hidden shrink-0 leading-tight md:block" title={`${APP_NAME} — ${TAGLINE}`}>
@@ -133,7 +133,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
         </div>
         <div className="flex shrink-0 items-center gap-4">
           {m.startedAt && <MeetingClock startedAt={m.startedAt} />}
-          <span className="text-xs text-neutral-400">
+          <span className="hidden text-xs text-neutral-400 sm:inline">
             {peers.length + 1}/{MAX_PARTICIPANTS} in meeting
           </span>
         </div>

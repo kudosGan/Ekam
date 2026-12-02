@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import VideoTile, { type TileData } from './VideoTile';
 
 interface Props {
@@ -10,8 +10,22 @@ interface Props {
 /** columns by participant count (0-12) */
 const COLS = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4];
 
+/** True on phone-sized viewports, where the grid uses fewer, taller columns. */
+function useNarrow() {
+  const query = '(max-width: 640px)';
+  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
 export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
   // Spotlight: an explicit pin wins; otherwise automatically spotlight whoever is sharing their screen.
+  const narrow = useNarrow();
   const [minimizedId, setMinimizedId] = useState<string | null>(null);
   const candidate = tiles.length > 1 ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) : undefined;
   // A minimized spotlight drops back into the normal grid until it is enlarged again.
@@ -44,7 +58,7 @@ export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
     );
   }
 
-  const cols = COLS[Math.min(tiles.length, COLS.length - 1)];
+  const cols = narrow ? (tiles.length <= 2 ? 1 : tiles.length <= 6 ? 2 : 3) : COLS[Math.min(tiles.length, COLS.length - 1)];
   const rows = Math.ceil(tiles.length / cols);
   return (
     <div

@@ -10,7 +10,7 @@ interface Props {
 
 export default function PanelShell({ title, onClose, actions, children }: Props) {
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-surface-border bg-surface">
+    <aside className="fixed inset-0 z-40 flex flex-col bg-surface pt-[env(safe-area-inset-top)] md:static md:z-auto md:h-full md:w-80 md:shrink-0 md:border-l md:border-surface-border md:pt-0 lg:w-96">
       <header className="flex items-center justify-between gap-2 border-b border-surface-border px-4 py-3">
         <h2 className="truncate text-sm font-semibold">{title}</h2>
         <div className="flex items-center gap-1">

@@ -43,12 +43,12 @@ function Btn({ label, active, danger, disabled, onClick, children }: {
       title={label}
       aria-label={label}
       aria-pressed={active}
-      className={`flex flex-col items-center gap-1 rounded-lg px-3 py-2 text-[11px] transition disabled:opacity-40 ${
+      className={`flex min-h-11 min-w-11 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] transition lg:px-3 disabled:opacity-40 ${
         danger ? 'bg-red-600 text-white hover:bg-red-500' : active ? 'bg-blue-600/30 text-blue-300' : 'text-neutral-200 hover:bg-neutral-700'
       }`}
     >
       {children}
-      <span className="whitespace-nowrap">{label}</span>
+      <span className="hidden whitespace-nowrap lg:block">{label}</span>
     </button>
   );
 }
@@ -57,13 +57,15 @@ export default function ControlBar(p: Props) {
   const [menu, setMenu] = useState<'devices' | 'reactions' | null>(null);
   const close = () => setMenu(null);
   const barRef = useRef<HTMLDivElement>(null);
+  // Phones/tablets (and some browsers) cannot capture the screen; hide the button instead of failing on click.
+  const canShare = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
   // The bar scrolls horizontally (overflow-x-auto), which would clip a popup positioned inside it,
   // so the reaction picker is fixed to the viewport just above the bar instead.
   const pickerBottom = (barRef.current?.offsetHeight ?? 64) + 8;
 
   return (
-    <div ref={barRef} className="flex items-center justify-between gap-2 overflow-x-auto border-t border-surface-border bg-neutral-900 px-4 py-2">
-      <div className="relative flex gap-1">
+    <div ref={barRef} className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-surface-border bg-neutral-900 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:flex-nowrap md:justify-between md:overflow-x-auto md:px-4">
+      <div className="relative flex flex-wrap justify-center gap-1 md:flex-nowrap">
         <Btn label={p.audioOn ? 'Mute' : 'Unmute'} disabled={!p.hasMic} onClick={p.onToggleAudio}>
           {p.audioOn ? <Mic size={20} /> : <MicOff size={20} className="text-red-400" />}
         </Btn>
@@ -74,14 +76,16 @@ export default function ControlBar(p: Props) {
           <Settings2 size={20} />
         </Btn>
         {menu === 'devices' && (
-          <DeviceMenu audioDeviceId={p.audioDeviceId} videoDeviceId={p.videoDeviceId} onMic={p.onMic} onCamera={p.onCamera} onClose={close} />
+          <DeviceMenu audioDeviceId={p.audioDeviceId} videoDeviceId={p.videoDeviceId} onMic={p.onMic} onCamera={p.onCamera} onClose={close} bottom={pickerBottom} />
         )}
       </div>
 
-      <div className="relative flex gap-1">
-        <Btn label={p.sharing ? 'Stop Share' : 'Share Screen'} active={p.sharing} onClick={p.onToggleShare}>
-          {p.sharing ? <MonitorOff size={20} /> : <MonitorUp size={20} />}
-        </Btn>
+      <div className="relative flex flex-wrap justify-center gap-1 md:flex-nowrap">
+        {canShare && (
+          <Btn label={p.sharing ? 'Stop Share' : 'Share Screen'} active={p.sharing} onClick={p.onToggleShare}>
+            {p.sharing ? <MonitorOff size={20} /> : <MonitorUp size={20} />}
+          </Btn>
+        )}
         <Btn label={p.handUp ? 'Lower Hand' : 'Raise Hand'} active={p.handUp} onClick={p.onToggleHand}>
           <Hand size={20} />
         </Btn>
@@ -91,8 +95,8 @@ export default function ControlBar(p: Props) {
         {menu === 'reactions' && (
           <>
             <div className="fixed inset-0 z-30" onClick={close} />
-            <div style={{ bottom: pickerBottom }} className="fixed left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-1 rounded-2xl border border-surface-border bg-surface p-2 shadow-xl">
-              <div className="flex gap-1">
+            <div style={{ bottom: pickerBottom }} className="fixed left-1/2 z-40 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1 rounded-2xl border border-surface-border bg-surface p-2 shadow-xl">
+              <div className="flex flex-wrap justify-center gap-1">
                 {ART_REACTIONS.map((r) => (
                   <button
                     key={r.id}

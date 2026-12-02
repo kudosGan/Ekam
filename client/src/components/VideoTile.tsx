@@ -50,7 +50,7 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
     if (document.fullscreenElement) void document.exitFullscreen();
     else void boxRef.current?.requestFullscreen?.().catch(() => undefined);
   };
-  const hoverBtn = 'rounded-md bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-black/80 focus:opacity-100 group-hover:opacity-100';
+  const hoverBtn = 'rounded-md bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-black/80 focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100';
 
   useEffect(() => {
     const el = ref.current;

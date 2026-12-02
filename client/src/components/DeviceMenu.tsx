@@ -6,10 +6,12 @@ interface Props {
   onMic: (id: string) => void;
   onCamera: (id: string) => void;
   onClose: () => void;
+  /** distance from the bottom of the screen, in px */
+  bottom: number;
 }
 
 /** Popover to switch microphone / camera while in the call. */
-export default function DeviceMenu({ audioDeviceId, videoDeviceId, onMic, onCamera, onClose }: Props) {
+export default function DeviceMenu({ audioDeviceId, videoDeviceId, onMic, onCamera, onClose, bottom }: Props) {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function DeviceMenu({ audioDeviceId, videoDeviceId, onMic, onCame
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} />
-      <div className="absolute bottom-full left-0 z-40 mb-2 w-72 space-y-3 rounded-xl border border-surface-border bg-surface p-3 shadow-xl">
+      <div style={{ bottom }} className="fixed left-1/2 z-40 w-[min(18rem,calc(100vw-1rem))] -translate-x-1/2 space-y-3 rounded-xl border border-surface-border bg-surface p-3 shadow-xl">
         <label className="block text-xs text-neutral-400">
           Microphone
           <select className="input mt-1" value={audioDeviceId} onChange={(e) => onMic(e.target.value)}>
