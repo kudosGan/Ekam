@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Video, VideoOff, Plus, LogIn, AlertTriangle, RefreshCw, Lock } from 'lucide-react';
-import { MAX_PARTICIPANTS, newPassword, newRoomId, parseInvite } from '../lib/config';
+import { APP_NAME, MAX_PARTICIPANTS, TAGLINE, newPassword, newRoomId, parseInvite } from '../lib/config';
 import type { Session } from '../lib/types';
 import type { LobbyPrefill } from '../App';
 
@@ -170,8 +170,14 @@ export default function Lobby({ prefill, onJoin }: Props) {
         {/* Create / join */}
         <div className="flex flex-col justify-center gap-4 rounded-2xl border border-surface-border bg-surface p-6">
           <div>
-            <h1 className="text-2xl font-semibold">Ekam</h1>
-            <p className="text-sm text-neutral-400">Small meetings (up to {MAX_PARTICIPANTS} people) with a private local Llama assistant.</p>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {APP_NAME} <span className="text-lg font-normal text-neutral-400">(एकम्)</span>
+            </h1>
+            <p className="mt-1 text-lg font-medium text-blue-400">{TAGLINE}</p>
+            <p className="mt-1 text-xs text-neutral-500">
+              <span lang="sa">Ekam</span> means &ldquo;one&rdquo; in Sanskrit.
+            </p>
+            <p className="mt-3 text-sm text-neutral-400">Small meetings (up to {MAX_PARTICIPANTS} people) with a private local Llama assistant.</p>
           </div>
 
           {prefill.notice && (

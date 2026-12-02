@@ -1,4 +1,6 @@
-# Ekam – small-room video meetings with a local Llama assistant
+# Ekam (एकम्) – One platform. Everyone connected.
+
+*Ekam means "one" in Sanskrit.* Small-room video meetings with a local Llama assistant.
 
 Peer-to-peer WebRTC (full mesh, max 12 people per room) + Socket.io signaling + Ollama-powered AI side panel.
 

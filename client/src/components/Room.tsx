@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, UserPlus, WifiOff } from 'lucide-react';
-import { MAX_PARTICIPANTS } from '../lib/config';
+import { APP_NAME, MAX_PARTICIPANTS, TAGLINE } from '../lib/config';
 import type { AuthError, Session } from '../lib/types';
 import InviteModal from './InviteModal';
 import { useMeeting } from '../hooks/useMeeting';
@@ -115,7 +115,12 @@ export default function Room({ session, onLeave, onAuthFail }: Props) {
     <div className="flex h-full flex-col bg-neutral-950">
       <header className="flex items-center justify-between border-b border-surface-border px-4 py-2 text-sm">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-semibold">{m.title || 'Ekam'}</span>
+          <div className="hidden shrink-0 leading-tight md:block" title={`${APP_NAME} — ${TAGLINE}`}>
+            <p className="font-bold">{APP_NAME}</p>
+            <p className="text-[10px] text-blue-400">{TAGLINE}</p>
+          </div>
+          <span className="hidden h-6 w-px bg-surface-border md:block" aria-hidden />
+          <span className="truncate font-semibold">{m.title || APP_NAME}</span>
           <span className="text-neutral-500">·</span>
           <span className="shrink-0 font-mono text-neutral-300" title="Meeting ID">{session.roomId}</span>
           <button onClick={() => setShowInvite(true)} className="flex shrink-0 items-center gap-1 rounded-md bg-neutral-800 px-2 py-1 text-xs hover:bg-neutral-700" title="Invite people">
