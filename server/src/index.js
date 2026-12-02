@@ -108,6 +108,7 @@ io.on('connection', (socket) => {
       selfId: socket.id,
       title: result.room.title,
       hasPassword: !!result.room.pw,
+      elapsedMs: Math.max(0, Date.now() - result.room.startedAt), // relative, so client clock skew doesn't matter
       hostId: result.room.hostId,
       peers: result.peers,
       chat: result.room.chat,

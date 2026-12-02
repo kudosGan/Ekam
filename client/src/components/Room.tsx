@@ -9,6 +9,7 @@ import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { useAssistant } from '../hooks/useAssistant';
 import { buildNotesMarkdown, downloadText } from '../lib/notes';
 import EndScreen from './EndScreen';
+import MeetingClock from './MeetingClock';
 import VideoGrid from './VideoGrid';
 import type { TileData } from './VideoTile';
 import ControlBar, { type PanelId } from './ControlBar';
@@ -117,6 +118,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
     <div className="flex h-full flex-col bg-neutral-950">
       <header className="flex items-center justify-between border-b border-surface-border px-4 py-2 text-sm">
         <div className="flex min-w-0 items-center gap-2">
+          <img src="/logo.png" alt="" className="h-8 w-8 shrink-0 rounded-md" />
           <div className="hidden shrink-0 leading-tight md:block" title={`${APP_NAME} — ${TAGLINE}`}>
             <p className="font-bold">{APP_NAME}</p>
             <p className="text-[10px] text-blue-400">{TAGLINE}</p>
@@ -129,9 +131,12 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
             <UserPlus size={14} /> Invite
           </button>
         </div>
-        <span className="text-xs text-neutral-400">
-          {peers.length + 1}/{MAX_PARTICIPANTS} in meeting
-        </span>
+        <div className="flex shrink-0 items-center gap-4">
+          {m.startedAt && <MeetingClock startedAt={m.startedAt} />}
+          <span className="text-xs text-neutral-400">
+            {peers.length + 1}/{MAX_PARTICIPANTS} in meeting
+          </span>
+        </div>
       </header>
 
       {m.status === 'reconnecting' && (

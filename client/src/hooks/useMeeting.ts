@@ -26,6 +26,7 @@ interface JoinAck {
   selfId?: string;
   title?: string;
   hasPassword?: boolean;
+  elapsedMs?: number;
   hostId?: string;
   peers?: Omit<Peer, 'stream'>[];
   chat?: ChatMessage[];
@@ -56,6 +57,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const [error, setError] = useState<string | null>(null);
   const [selfId, setSelfId] = useState<string | null>(null);
   const [title, setTitle] = useState(initialTitle);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
@@ -277,6 +279,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           everJoined = true;
           currentTitle = res.title ?? currentTitle;
           setTitle(currentTitle);
+          setStartedAt(Date.now() - (res.elapsedMs ?? 0));
           closeAllConns(); // after a reconnect the old peer ids are gone
           handRef.current = false;
           setHandUp(false);
@@ -495,7 +498,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const leave = useCallback(() => teardownRef.current(), []);
 
   return {
-    status, error, selfId, title, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
+    status, error, selfId, title, startedAt, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
     audioDeviceId, videoDeviceId, chat, transcript, reactions,
     toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
     sendChat, sendTranscript, muteParticipant, muteAll, removeParticipant, leave,

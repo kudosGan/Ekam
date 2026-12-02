@@ -170,6 +170,7 @@ export default function Lobby({ prefill, onJoin }: Props) {
         {/* Create / join */}
         <div className="flex flex-col justify-center gap-4 rounded-2xl border border-surface-border bg-surface p-6">
           <div>
+            <img src="/logo.png" alt="" className="mb-3 h-14 w-14 rounded-xl" />
             <h1 className="text-3xl font-bold tracking-tight">
               {APP_NAME} <span className="text-lg font-normal text-neutral-400">(एकम्)</span>
             </h1>
