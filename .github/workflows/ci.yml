@@ -28,13 +28,14 @@ jobs:
           npm ci
           npm run build
 
-      - name: Server – install and syntax check
+      - name: Server – install, syntax check, tests
         working-directory: server
         run: |
           npm ci
           node --check src/index.js
           node --check src/rooms.js
           node --check src/static.js
+          npm test
 
       - name: Smoke test – server serves the built client
         run: |
