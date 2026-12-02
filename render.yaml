@@ -1,0 +1,10 @@
+# Render Blueprint: builds the Dockerfile from this repo and serves the app + signaling over HTTPS.
+# Render injects PORT itself; the server reads it. WebSockets work out of the box.
+services:
+  - type: web
+    name: zoomie
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true # redeploy on every push to the default branch

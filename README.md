@@ -54,6 +54,16 @@ With `DOMAIN=localhost` you get `https://localhost` using Caddy's internal CA. W
 `cd client && npm run build`, then `cd server && npm start` serves the app and signaling on one port (put your own
 TLS proxy in front).
 
+### One-click hosting on Render (free, public HTTPS link)
+1. Sign in at https://render.com with your GitHub account.
+2. **New → Blueprint**, pick the `Zoomie` repo, and click **Apply**. Render reads [render.yaml](render.yaml), builds the
+   Dockerfile and gives you `https://zoomie-xxxx.onrender.com`.
+3. Share that link; anyone can create or join a meeting from it.
+
+The free plan sleeps after ~15 minutes without traffic (first visit then takes about a minute to wake) and keeps
+everything in memory, so rooms reset on a restart. For calls between strict networks add a TURN server (below).
+The Llama panel still talks to Ollama on each viewer's own machine.
+
 ### TURN (for strict NATs / corporate / some mobile networks)
 STUN alone fails for a minority of network pairs. Run a TURN server (e.g. coturn) and set, before building the
 client: `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` (see `.env.example`).
