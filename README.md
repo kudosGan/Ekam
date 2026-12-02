@@ -2,6 +2,9 @@
 
 Peer-to-peer WebRTC (full mesh, max 6 people per room) + Socket.io signaling + Ollama-powered AI side panel.
 
+**Live demo: https://zoomie-pss0.onrender.com** — create a meeting, then use the copy icon in the header to send the invite
+link. (Free hosting: if nobody has used it for ~15 minutes the first load takes about a minute to wake up.)
+
 ```
 zoomie/
 ├── server/                      # Socket.io signaling (Node >= 18); also serves client/dist if built
