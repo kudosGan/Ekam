@@ -5,6 +5,7 @@ export interface Peer {
   audio: boolean;
   video: boolean;
   screen: boolean;
+  hand: boolean;
 }
 
 export interface ChatMessage {
@@ -23,6 +24,12 @@ export interface TranscriptEntry {
   ts: number;
 }
 
+export interface Reaction {
+  key: string;
+  id: string; // sender socket id
+  emoji: string;
+}
+
 export interface JoinPrefs {
   audio: boolean;
   video: boolean;
@@ -36,4 +43,6 @@ export interface Session {
   prefs: JoinPrefs;
 }
 
-export type MeetingStatus = 'connecting' | 'joined' | 'full' | 'error';
+export type MeetingStatus = 'connecting' | 'joined' | 'reconnecting' | 'full' | 'kicked' | 'error';
+
+export const REACTION_EMOJIS = ['👍', '👏', '❤️', '😂', '🎉', '😮'];

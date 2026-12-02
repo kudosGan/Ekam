@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, Sparkles, PhoneOff } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, Sparkles, PhoneOff, Hand, Smile, Settings2 } from 'lucide-react';
+import { REACTION_EMOJIS } from '../lib/types';
+import DeviceMenu from './DeviceMenu';
 
 export type PanelId = 'participants' | 'chat' | 'ai';
 
@@ -8,11 +10,18 @@ interface Props {
   videoOn: boolean;
   sharing: boolean;
   hasMic: boolean;
+  handUp: boolean;
   openPanels: Set<PanelId>;
   participantCount: number;
+  audioDeviceId: string;
+  videoDeviceId: string;
   onToggleAudio: () => void;
   onToggleVideo: () => void;
   onToggleShare: () => void;
+  onToggleHand: () => void;
+  onReaction: (emoji: string) => void;
+  onMic: (id: string) => void;
+  onCamera: (id: string) => void;
   onTogglePanel: (p: PanelId) => void;
   onLeave: () => void;
 }
@@ -37,28 +46,63 @@ function Btn({ label, active, danger, disabled, onClick, children }: {
       }`}
     >
       {children}
-      <span>{label}</span>
+      <span className="whitespace-nowrap">{label}</span>
     </button>
   );
 }
 
 export default function ControlBar(p: Props) {
+  const [menu, setMenu] = useState<'devices' | 'reactions' | null>(null);
+  const close = () => setMenu(null);
+
   return (
-    <div className="flex items-center justify-between border-t border-surface-border bg-neutral-900 px-4 py-2">
-      <div className="flex gap-1">
+    <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-surface-border bg-neutral-900 px-4 py-2">
+      <div className="relative flex gap-1">
         <Btn label={p.audioOn ? 'Mute' : 'Unmute'} disabled={!p.hasMic} onClick={p.onToggleAudio}>
           {p.audioOn ? <Mic size={20} /> : <MicOff size={20} className="text-red-400" />}
         </Btn>
         <Btn label={p.videoOn && !p.sharing ? 'Stop Video' : 'Start Video'} onClick={p.onToggleVideo}>
           {p.videoOn && !p.sharing ? <Video size={20} /> : <VideoOff size={20} className="text-red-400" />}
         </Btn>
+        <Btn label="Devices" active={menu === 'devices'} onClick={() => setMenu(menu === 'devices' ? null : 'devices')}>
+          <Settings2 size={20} />
+        </Btn>
+        {menu === 'devices' && (
+          <DeviceMenu audioDeviceId={p.audioDeviceId} videoDeviceId={p.videoDeviceId} onMic={p.onMic} onCamera={p.onCamera} onClose={close} />
+        )}
       </div>
 
-      <div className="flex gap-1">
+      <div className="relative flex gap-1">
         <Btn label={p.sharing ? 'Stop Share' : 'Share Screen'} active={p.sharing} onClick={p.onToggleShare}>
           {p.sharing ? <MonitorOff size={20} /> : <MonitorUp size={20} />}
         </Btn>
-        <Btn label={`Participants (${p.participantCount})`} active={p.openPanels.has('participants')} onClick={() => p.onTogglePanel('participants')}>
+        <Btn label={p.handUp ? 'Lower Hand' : 'Raise Hand'} active={p.handUp} onClick={p.onToggleHand}>
+          <Hand size={20} />
+        </Btn>
+        <Btn label="React" active={menu === 'reactions'} onClick={() => setMenu(menu === 'reactions' ? null : 'reactions')}>
+          <Smile size={20} />
+        </Btn>
+        {menu === 'reactions' && (
+          <>
+            <div className="fixed inset-0 z-30" onClick={close} />
+            <div className="absolute bottom-full left-1/2 z-40 mb-2 flex -translate-x-1/2 gap-1 rounded-full border border-surface-border bg-surface p-2 shadow-xl">
+              {REACTION_EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  onClick={() => {
+                    p.onReaction(e);
+                    close();
+                  }}
+                  className="rounded-full px-2 py-1 text-2xl transition hover:scale-125 hover:bg-neutral-700"
+                  aria-label={`React ${e}`}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <Btn label={`People (${p.participantCount})`} active={p.openPanels.has('participants')} onClick={() => p.onTogglePanel('participants')}>
           <Users size={20} />
         </Btn>
         <Btn label="Chat" active={p.openPanels.has('chat')} onClick={() => p.onTogglePanel('chat')}>

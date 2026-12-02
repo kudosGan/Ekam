@@ -1,23 +1,38 @@
-import type { Peer } from '../lib/types';
-import VideoTile from './VideoTile';
+import VideoTile, { type TileData } from './VideoTile';
 
 interface Props {
-  selfName: string;
-  localStream: MediaStream | null;
-  audioOn: boolean;
-  videoOn: boolean;
-  sharing: boolean;
-  peers: Peer[];
+  tiles: TileData[];
+  pinnedId: string | null;
+  onPin: (id: string | null) => void;
 }
 
 /** columns by participant count (1-6) */
 const COLS = [1, 1, 2, 2, 2, 3, 3];
 
-export default function VideoGrid({ selfName, localStream, audioOn, videoOn, sharing, peers }: Props) {
-  const total = peers.length + 1;
-  const cols = COLS[Math.min(total, 6)];
-  const rows = Math.ceil(total / cols);
+export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
+  // Spotlight: an explicit pin wins; otherwise automatically spotlight whoever is sharing their screen.
+  const spotlight = tiles.length > 1 ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) : undefined;
 
+  if (spotlight) {
+    const others = tiles.filter((t) => t !== spotlight);
+    return (
+      <div className="flex h-full w-full flex-col gap-3 p-3 md:flex-row">
+        <div className="min-h-0 min-w-0 flex-1">
+          <VideoTile tile={spotlight} pinned={spotlight.id === pinnedId} onPin={() => onPin(spotlight.id === pinnedId ? null : spotlight.id)} />
+        </div>
+        <div className="flex gap-3 overflow-auto md:w-48 md:flex-col">
+          {others.map((t) => (
+            <div key={t.id} className="aspect-video w-40 shrink-0 md:w-full">
+              <VideoTile tile={t} compact pinned={false} onPin={() => onPin(t.id)} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const cols = COLS[Math.min(tiles.length, 6)];
+  const rows = Math.ceil(tiles.length / cols);
   return (
     <div
       className="grid h-full w-full gap-3 p-3"
@@ -26,9 +41,8 @@ export default function VideoGrid({ selfName, localStream, audioOn, videoOn, sha
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
       }}
     >
-      <VideoTile name={selfName} stream={localStream} isLocal audio={audioOn} video={videoOn} screen={sharing} />
-      {peers.map((p) => (
-        <VideoTile key={p.id} name={p.name} stream={p.stream} audio={p.audio} video={p.video} screen={p.screen} />
+      {tiles.map((t) => (
+        <VideoTile key={t.id} tile={t} pinned={false} onPin={() => onPin(t.id)} />
       ))}
     </div>
   );

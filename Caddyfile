@@ -1,0 +1,6 @@
+# Automatic HTTPS: real Let's Encrypt cert for a public DOMAIN, Caddy's internal CA for "localhost".
+# Proxies both the web app and the Socket.io websocket to the Node server.
+{$DOMAIN:localhost} {
+	encode gzip
+	reverse_proxy app:3001
+}

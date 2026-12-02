@@ -1,0 +1,33 @@
+# docker compose up -d --build
+#   Local HTTPS:   https://localhost         (Caddy's internal CA; trust it or click through the warning)
+#   Public HTTPS:  DOMAIN=meet.example.com docker compose up -d --build   (needs DNS -> this host, ports 80/443 open)
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_TURN_URL: ${VITE_TURN_URL:-}
+        VITE_TURN_USERNAME: ${VITE_TURN_USERNAME:-}
+        VITE_TURN_CREDENTIAL: ${VITE_TURN_CREDENTIAL:-}
+    restart: unless-stopped
+    expose:
+      - '3001'
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

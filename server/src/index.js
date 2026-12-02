@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import {
   MAX_PARTICIPANTS,
@@ -12,10 +13,16 @@ import {
   removeParticipant,
   stats,
 } from './rooms.js';
+import { createStaticHandler } from './static.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 // Comma separated list of allowed origins; unset = reflect any origin (dev only).
 const origin = process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',').map((s) => s.trim()) : true;
+// Serve the built client from this folder (defaults to ../../client/dist when it exists).
+const STATIC_DIR = process.env.STATIC_DIR || fileURLToPath(new URL('../../client/dist', import.meta.url));
+const serveStatic = createStaticHandler(STATIC_DIR);
+
+const REACTIONS = new Set(['👍', '👏', '❤️', '😂', '🎉', '😮']);
 
 const httpServer = createServer((req, res) => {
   if (req.url === '/health') {
@@ -23,6 +30,7 @@ const httpServer = createServer((req, res) => {
     res.end(JSON.stringify({ ok: true, max: MAX_PARTICIPANTS, ...stats() }));
     return;
   }
+  if (serveStatic && (req.method === 'GET' || req.method === 'HEAD')) return serveStatic(req, res);
   res.writeHead(404);
   res.end();
 });
@@ -38,9 +46,14 @@ io.on('connection', (socket) => {
     const id = roomId;
     roomId = null;
     socket.leave(id);
-    removeParticipant(id, socket.id);
+    const newHost = removeParticipant(id, socket.id);
     socket.to(id).emit('peer-left', socket.id);
+    if (newHost) io.to(id).emit('host', newHost);
   };
+
+  const room = () => (roomId ? getRoom(roomId) : undefined);
+  const isHost = () => room()?.hostId === socket.id;
+  const sameRoom = (id) => !!room()?.participants.has(id);
 
   socket.on('join', (payload, ack) => {
     if (typeof ack !== 'function') return;
@@ -53,6 +66,7 @@ io.on('connection', (socket) => {
       audio: !!payload.audio,
       video: !!payload.video,
       screen: false,
+      hand: false,
     };
     const result = addParticipant(payload.roomId, participant);
     if (!result.ok) return ack({ ok: false, error: result.error, max: MAX_PARTICIPANTS });
@@ -63,6 +77,7 @@ io.on('connection', (socket) => {
     ack({
       ok: true,
       selfId: socket.id,
+      hostId: result.room.hostId,
       peers: result.peers,
       chat: result.room.chat,
       transcript: result.room.transcript,
@@ -71,15 +86,12 @@ io.on('connection', (socket) => {
 
   // Relay WebRTC offers / answers / ICE candidates to one specific peer.
   socket.on('signal', ({ to, data } = {}) => {
-    if (!roomId || typeof to !== 'string') return;
-    const room = getRoom(roomId);
-    if (!room || !room.participants.has(to)) return; // only peers in the same room
+    if (typeof to !== 'string' || !sameRoom(to)) return; // only peers in the same room
     io.to(to).emit('signal', { from: socket.id, data });
   });
 
   socket.on('media-state', (state = {}) => {
-    if (!roomId) return;
-    const me = getRoom(roomId)?.participants.get(socket.id);
+    const me = room()?.participants.get(socket.id);
     if (!me) return;
     me.audio = !!state.audio;
     me.video = !!state.video;
@@ -87,25 +99,52 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('peer-media', { id: socket.id, audio: me.audio, video: me.video, screen: me.screen });
   });
 
+  socket.on('hand', ({ raised } = {}) => {
+    const me = room()?.participants.get(socket.id);
+    if (!me) return;
+    me.hand = !!raised;
+    io.to(roomId).emit('peer-hand', { id: socket.id, raised: me.hand });
+  });
+
+  socket.on('reaction', ({ emoji } = {}) => {
+    if (!room() || !REACTIONS.has(emoji)) return;
+    io.to(roomId).emit('reaction', { id: socket.id, emoji, key: randomUUID() });
+  });
+
   socket.on('chat', (payload = {}) => {
-    if (!roomId) return;
-    const room = getRoom(roomId);
+    const r = room();
     const text = cleanText(payload.text);
-    if (!room || !text) return;
-    const msg = { id: randomUUID(), from: socket.id, name: room.participants.get(socket.id)?.name ?? 'Guest', text, ts: Date.now() };
-    pushHistory(room.chat, msg);
+    if (!r || !text) return;
+    const msg = { id: randomUUID(), from: socket.id, name: r.participants.get(socket.id)?.name ?? 'Guest', text, ts: Date.now() };
+    pushHistory(r.chat, msg);
     io.to(roomId).emit('chat', msg);
   });
 
   // Speech-to-text runs in each browser; finals are relayed so everyone shares one transcript.
   socket.on('transcript', (payload = {}) => {
-    if (!roomId) return;
-    const room = getRoom(roomId);
+    const r = room();
     const text = cleanText(payload.text, 1000);
-    if (!room || !text) return;
-    const entry = { id: randomUUID(), from: socket.id, name: room.participants.get(socket.id)?.name ?? 'Guest', text, ts: Date.now() };
-    pushHistory(room.transcript, entry);
+    if (!r || !text) return;
+    const entry = { id: randomUUID(), from: socket.id, name: r.participants.get(socket.id)?.name ?? 'Guest', text, ts: Date.now() };
+    pushHistory(r.transcript, entry);
     io.to(roomId).emit('transcript', entry);
+  });
+
+  // ---- host moderation (enforced server side) ----
+  socket.on('host-mute', ({ to } = {}) => {
+    if (isHost() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('force-mute');
+  });
+
+  socket.on('host-mute-all', () => {
+    if (isHost()) socket.to(roomId).emit('force-mute');
+  });
+
+  socket.on('host-kick', ({ to } = {}) => {
+    if (!isHost() || typeof to !== 'string' || to === socket.id || !sameRoom(to)) return;
+    const target = io.sockets.sockets.get(to);
+    if (!target) return;
+    target.emit('kicked');
+    target.disconnect(true); // triggers the target's own leave handler (peer-left, cleanup)
   });
 
   socket.on('leave', leave);
@@ -114,6 +153,7 @@ io.on('connection', (socket) => {
 
 httpServer.listen(PORT, () => {
   console.log(`Signaling server listening on http://localhost:${PORT} (max ${MAX_PARTICIPANTS} per room)`);
+  if (serveStatic) console.log(`Serving built client from ${STATIC_DIR}`);
 });
 
 const shutdown = () => {

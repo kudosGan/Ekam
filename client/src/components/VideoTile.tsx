@@ -1,17 +1,29 @@
 import { useEffect, useRef } from 'react';
-import { MicOff, MonitorUp } from 'lucide-react';
+import { Crown, Hand, MicOff, MonitorUp, Pin, PinOff } from 'lucide-react';
 import { useSpeaking } from '../hooks/useSpeaking';
 
-interface Props {
+export interface TileData {
+  id: string;
   name: string;
   stream: MediaStream | null;
   isLocal?: boolean;
   audio: boolean;
   video: boolean;
   screen: boolean;
+  hand: boolean;
+  isHost: boolean;
+  reactions: { key: string; emoji: string }[];
 }
 
-export default function VideoTile({ name, stream, isLocal, audio, video, screen }: Props) {
+interface Props {
+  tile: TileData;
+  pinned: boolean;
+  compact?: boolean;
+  onPin: () => void;
+}
+
+export default function VideoTile({ tile, pinned, compact, onPin }: Props) {
+  const { name, stream, isLocal, audio, video, screen, hand, isHost, reactions } = tile;
   const ref = useRef<HTMLVideoElement>(null);
   const speaking = useSpeaking(stream, audio);
 
@@ -26,7 +38,7 @@ export default function VideoTile({ name, stream, isLocal, audio, video, screen 
   const showVideo = video && !!stream;
   return (
     <div
-      className={`relative min-h-0 overflow-hidden rounded-xl bg-surface transition-shadow ${
+      className={`group relative min-h-0 overflow-hidden rounded-xl bg-surface transition-shadow ${
         speaking ? 'ring-4 ring-emerald-400' : 'ring-1 ring-surface-border'
       }`}
     >
@@ -42,12 +54,42 @@ export default function VideoTile({ name, stream, isLocal, audio, video, screen 
       />
       {!showVideo && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-600 text-3xl font-semibold uppercase">
+          <div
+            className={`flex items-center justify-center rounded-full bg-blue-600 font-semibold uppercase ${
+              compact ? 'h-12 w-12 text-xl' : 'h-20 w-20 text-3xl'
+            }`}
+          >
             {name.trim().charAt(0) || '?'}
           </div>
         </div>
       )}
+
+      {hand && (
+        <div className="absolute left-2 top-2 rounded-full bg-amber-400 p-1.5 text-black shadow" title="Hand raised">
+          <Hand size={compact ? 12 : 16} />
+        </div>
+      )}
+
+      <button
+        onClick={onPin}
+        aria-label={pinned ? 'Unpin' : 'Pin to spotlight'}
+        title={pinned ? 'Unpin' : 'Pin to spotlight'}
+        className="absolute right-2 top-2 rounded-md bg-black/60 p-1.5 opacity-0 transition hover:bg-black/80 focus:opacity-100 group-hover:opacity-100"
+      >
+        {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+      </button>
+
+      {/* floating reactions */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full overflow-hidden">
+        {reactions.map((r, i) => (
+          <span key={r.key} className="reaction-float absolute bottom-8 text-4xl" style={{ left: `${30 + ((i * 17) % 40)}%` }}>
+            {r.emoji}
+          </span>
+        ))}
+      </div>
+
       <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs">
+        {isHost && <Crown size={12} className="text-amber-300" aria-label="Host" />}
         {!audio && <MicOff size={12} className="text-red-400" />}
         {screen && <MonitorUp size={12} className="text-blue-300" />}
         <span className="max-w-[10rem] truncate">

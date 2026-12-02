@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { ICE_SERVERS, SERVER_URL } from '../lib/config';
-import type { ChatMessage, JoinPrefs, MeetingStatus, Peer, TranscriptEntry } from '../lib/types';
+import type { ChatMessage, JoinPrefs, MeetingStatus, Peer, Reaction, TranscriptEntry } from '../lib/types';
 
 interface Options {
   roomId: string;
@@ -15,54 +15,60 @@ interface PeerConn {
   remoteSet: boolean;
 }
 
-async function acquireMedia(prefs: JoinPrefs): Promise<{ mic: MediaStreamTrack | null; cam: MediaStreamTrack | null }> {
-  let mic: MediaStreamTrack | null = null;
-  let cam: MediaStreamTrack | null = null;
-  if (prefs.audio) {
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        audio: prefs.audioDeviceId ? { deviceId: { exact: prefs.audioDeviceId } } : true,
-      });
-      mic = s.getAudioTracks()[0] ?? null;
-    } catch (e) {
-      console.warn('Microphone unavailable', e);
-    }
+interface JoinAck {
+  ok: boolean;
+  error?: string;
+  selfId?: string;
+  hostId?: string;
+  peers?: Omit<Peer, 'stream'>[];
+  chat?: ChatMessage[];
+  transcript?: TranscriptEntry[];
+}
+
+const REACTION_MS = 3000;
+const MAX_CONNECT_ERRORS = 3; // before we ever joined: fail fast instead of retrying forever
+
+const audioConstraint = (id?: string): MediaTrackConstraints | boolean => (id ? { deviceId: { exact: id } } : true);
+
+async function getTrack(kind: 'audio' | 'video', deviceId?: string): Promise<MediaStreamTrack | null> {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ [kind]: audioConstraint(deviceId) });
+    return (kind === 'audio' ? s.getAudioTracks() : s.getVideoTracks())[0] ?? null;
+  } catch (e) {
+    console.warn(`${kind} unavailable`, e);
+    return null;
   }
-  if (prefs.video) {
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        video: prefs.videoDeviceId ? { deviceId: { exact: prefs.videoDeviceId } } : true,
-      });
-      cam = s.getVideoTracks()[0] ?? null;
-    } catch (e) {
-      console.warn('Camera unavailable', e);
-    }
-  }
-  return { mic, cam };
 }
 
 /**
  * Owns the whole meeting lifecycle: media, socket, one RTCPeerConnection per remote peer (full mesh),
- * chat + transcript state. Everything is torn down on unmount.
+ * chat/transcript/reaction state, auto-reconnect and host moderation. Everything is torn down on unmount.
  */
 export function useMeeting({ roomId, name, prefs }: Options) {
   const [status, setStatus] = useState<MeetingStatus>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [selfId, setSelfId] = useState<string | null>(null);
+  const [hostId, setHostId] = useState<string | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
   const [audioOn, setAudioOn] = useState(false);
   const [videoOn, setVideoOn] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [hasMic, setHasMic] = useState(false);
+  const [handUp, setHandUp] = useState(false);
+  const [audioDeviceId, setAudioDeviceId] = useState(prefs.audioDeviceId ?? '');
+  const [videoDeviceId, setVideoDeviceId] = useState(prefs.videoDeviceId ?? '');
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
 
   const socketRef = useRef<Socket | null>(null);
   const connsRef = useRef<Map<string, PeerConn>>(new Map());
   const micRef = useRef<MediaStreamTrack | null>(null);
   const camRef = useRef<MediaStreamTrack | null>(null);
   const screenRef = useRef<MediaStreamTrack | null>(null);
-  const prefsRef = useRef(prefs);
+  const deviceRef = useRef({ audio: prefs.audioDeviceId, video: prefs.videoDeviceId });
+  const handRef = useRef(false);
   const teardownRef = useRef<() => void>(() => {});
 
   // ---- helpers that read refs only (stable) -------------------------------------------------
@@ -74,6 +80,7 @@ export function useMeeting({ roomId, name, prefs }: Options) {
     setAudioOn(!!micRef.current?.enabled);
     setVideoOn(!!outgoingVideo());
     setSharing(!!screenRef.current);
+    setHasMic(!!micRef.current);
   }, []);
 
   const broadcastMedia = useCallback(() => {
@@ -84,18 +91,23 @@ export function useMeeting({ roomId, name, prefs }: Options) {
     });
   }, []);
 
+  /** Points every peer's audio + video sender at our current tracks (no renegotiation needed). */
   const syncSenders = useCallback(() => {
-    const video = outgoingVideo();
     connsRef.current.forEach(({ pc }) => {
-      const t = pc.getTransceivers().find((tr) => tr.receiver.track.kind === 'video');
-      t?.sender.replaceTrack(video).catch((e) => console.warn('replaceTrack failed', e));
+      for (const tr of pc.getTransceivers()) {
+        const track = tr.receiver.track.kind === 'audio' ? micRef.current : outgoingVideo();
+        tr.sender.replaceTrack(track).catch((e) => console.warn('replaceTrack failed', e));
+      }
     });
   }, []);
 
   // ---- lifecycle ---------------------------------------------------------------------------
   useEffect(() => {
     let cancelled = false;
+    let everJoined = false;
+    let connectErrors = 0;
     const conns = connsRef.current;
+    const timers = new Set<number>();
 
     const updatePeer = (id: string, patch: Partial<Peer>) =>
       setPeers((p) => (p[id] ? { ...p, [id]: { ...p[id], ...patch } } : p));
@@ -111,11 +123,16 @@ export function useMeeting({ roomId, name, prefs }: Options) {
         if (e.candidate) socketRef.current?.emit('signal', { to: id, data: { candidate: e.candidate.toJSON() } });
       };
       pc.ontrack = () => {
-        const tracks = pc.getReceivers().map((r) => r.track);
-        updatePeer(id, { stream: new MediaStream(tracks) });
+        updatePeer(id, { stream: new MediaStream(pc.getReceivers().map((r) => r.track)) });
       };
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'failed') pc.restartIce();
+      // Network blip: try an ICE restart (only the original caller, i.e. the one that has the offer role, re-offers).
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === 'failed' && pc.signalingState === 'stable') {
+          pc.createOffer({ iceRestart: true })
+            .then((offer) => pc.setLocalDescription(offer))
+            .then(() => socketRef.current?.emit('signal', { to: id, data: { description: pc.localDescription } }))
+            .catch(() => {});
+        }
       };
       return conn;
     };
@@ -125,10 +142,11 @@ export function useMeeting({ roomId, name, prefs }: Options) {
       if (!c) return;
       c.pc.onicecandidate = null;
       c.pc.ontrack = null;
-      c.pc.onconnectionstatechange = null;
+      c.pc.oniceconnectionstatechange = null;
       c.pc.close();
       conns.delete(id);
     };
+    const closeAllConns = () => [...conns.keys()].forEach(closeConn);
 
     const flushPending = async (conn: PeerConn) => {
       conn.remoteSet = true;
@@ -153,8 +171,7 @@ export function useMeeting({ roomId, name, prefs }: Options) {
           if (data.description.type === 'offer') {
             for (const t of pc.getTransceivers()) {
               t.direction = 'sendrecv';
-              const track = t.receiver.track.kind === 'audio' ? micRef.current : outgoingVideo();
-              await t.sender.replaceTrack(track);
+              await t.sender.replaceTrack(t.receiver.track.kind === 'audio' ? micRef.current : outgoingVideo());
             }
             await pc.setLocalDescription(await pc.createAnswer());
             socketRef.current?.emit('signal', { to: from, data: { description: pc.localDescription } });
@@ -170,11 +187,14 @@ export function useMeeting({ roomId, name, prefs }: Options) {
     };
 
     const teardown = () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      timers.clear();
       socketRef.current?.emit('leave');
       socketRef.current?.removeAllListeners();
+      socketRef.current?.io.removeAllListeners();
       socketRef.current?.disconnect();
       socketRef.current = null;
-      [...conns.keys()].forEach(closeConn);
+      closeAllConns();
       [micRef, camRef, screenRef].forEach((r) => {
         if (r.current) {
           r.current.onended = null;
@@ -185,8 +205,49 @@ export function useMeeting({ roomId, name, prefs }: Options) {
     };
     teardownRef.current = teardown;
 
+    const fail = (message: string, next: MeetingStatus = 'error') => {
+      setError(message);
+      setStatus(next);
+      teardown();
+      setLocalStream(null);
+      setPeers({});
+    };
+
+    /** Runs on the first connect AND after every automatic reconnect (new socket id => fresh join). */
+    const join = (socket: Socket) => {
+      socket.emit(
+        'join',
+        { roomId, name, audio: !!micRef.current?.enabled, video: !!outgoingVideo() },
+        async (res: JoinAck) => {
+          if (cancelled) return;
+          if (!res.ok) {
+            if (res.error === 'ROOM_FULL') fail('', 'full');
+            else fail(res.error === 'INVALID_ROOM' ? 'That room ID is not valid.' : res.error ?? 'Could not join.');
+            return;
+          }
+          everJoined = true;
+          closeAllConns(); // after a reconnect the old peer ids are gone
+          handRef.current = false;
+          setHandUp(false);
+          setError(null);
+          setSelfId(res.selfId ?? null);
+          setHostId(res.hostId ?? null);
+          setChat(res.chat ?? []);
+          setTranscript(res.transcript ?? []);
+          const existing = res.peers ?? [];
+          setPeers(Object.fromEntries(existing.map((p) => [p.id, { ...p, stream: null }])));
+          setStatus('joined');
+          await Promise.all(existing.map((p) => callPeer(p.id).catch((e) => console.warn('call failed', e))));
+        },
+      );
+    };
+
     (async () => {
-      const { mic, cam } = await acquireMedia(prefsRef.current);
+      const p = deviceRef.current;
+      const [mic, cam] = await Promise.all([
+        prefs.audio ? getTrack('audio', p.audio) : null,
+        prefs.video ? getTrack('video', p.video) : null,
+      ]);
       if (cancelled) {
         mic?.stop();
         cam?.stop();
@@ -194,28 +255,51 @@ export function useMeeting({ roomId, name, prefs }: Options) {
       }
       micRef.current = mic;
       camRef.current = cam;
-      if (mic) mic.enabled = true;
       refreshLocal();
 
-      const socket = io(SERVER_URL, { transports: ['websocket', 'polling'], reconnection: false });
+      const socket = io(SERVER_URL, {
+        transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 500,
+        reconnectionDelayMax: 4000,
+      });
       socketRef.current = socket;
 
+      socket.on('connect', () => {
+        connectErrors = 0;
+        join(socket);
+      });
       socket.on('connect_error', () => {
         if (cancelled) return;
-        setError(`Cannot reach the signaling server at ${SERVER_URL}. Is it running?`);
-        setStatus('error');
-        teardown();
+        connectErrors++;
+        if (!everJoined && connectErrors >= MAX_CONNECT_ERRORS) {
+          fail(`Cannot reach the signaling server at ${SERVER_URL}. Is it running?`);
+        }
       });
       socket.on('disconnect', (reason) => {
         if (cancelled || reason === 'io client disconnect') return;
-        setError('Connection to the server was lost.');
-        setStatus('error');
-        teardown();
-        setLocalStream(null);
+        // Our peer connections are tied to the old socket id; drop them and rebuild on reconnect.
+        closeAllConns();
         setPeers({});
+        setStatus('reconnecting');
+        if (reason === 'io server disconnect') socket.connect(); // server dropped us (not a kick: that is handled below)
+      });
+      socket.io.on('reconnect_failed', () => {
+        if (!cancelled) fail('Connection to the server was lost and could not be restored.');
       });
 
-      socket.on('peer-joined', (p: { id: string; name: string; audio: boolean; video: boolean; screen: boolean }) => {
+      socket.on('kicked', () => fail('The host removed you from this meeting.', 'kicked'));
+      socket.on('force-mute', () => {
+        if (micRef.current?.enabled) {
+          micRef.current.enabled = false;
+          refreshLocal();
+          broadcastMedia();
+        }
+      });
+      socket.on('host', (id: string) => setHostId(id));
+
+      socket.on('peer-joined', (p: Omit<Peer, 'stream'>) => {
         // The newcomer sends us an offer; we just register the tile and wait.
         createConn(p.id);
         setPeers((prev) => ({ ...prev, [p.id]: { ...p, stream: null } }));
@@ -230,40 +314,23 @@ export function useMeeting({ roomId, name, prefs }: Options) {
       socket.on('peer-media', (m: { id: string; audio: boolean; video: boolean; screen: boolean }) =>
         updatePeer(m.id, { audio: m.audio, video: m.video, screen: m.screen }),
       );
+      socket.on('peer-hand', ({ id, raised }: { id: string; raised: boolean }) => {
+        if (id === socket.id) {
+          handRef.current = raised;
+          setHandUp(raised);
+        } else updatePeer(id, { hand: raised });
+      });
+      socket.on('reaction', (r: Reaction) => {
+        setReactions((list) => [...list, r]);
+        const t = window.setTimeout(() => {
+          timers.delete(t);
+          setReactions((list) => list.filter((x) => x.key !== r.key));
+        }, REACTION_MS);
+        timers.add(t);
+      });
       socket.on('signal', onSignal);
       socket.on('chat', (m: ChatMessage) => setChat((c) => [...c, m]));
       socket.on('transcript', (t: TranscriptEntry) => setTranscript((c) => [...c, t]));
-
-      socket.once('connect', () => {
-        socket.emit(
-          'join',
-          { roomId, name, audio: !!mic, video: !!cam },
-          async (res: {
-            ok: boolean;
-            error?: string;
-            selfId?: string;
-            peers?: Omit<Peer, 'stream'>[];
-            chat?: ChatMessage[];
-            transcript?: TranscriptEntry[];
-          }) => {
-            if (cancelled) return;
-            if (!res.ok) {
-              setStatus(res.error === 'ROOM_FULL' ? 'full' : 'error');
-              setError(res.error === 'INVALID_ROOM' ? 'That room ID is not valid.' : res.error ?? 'Could not join.');
-              teardown();
-              setLocalStream(null);
-              return;
-            }
-            setSelfId(res.selfId ?? null);
-            setChat(res.chat ?? []);
-            setTranscript(res.transcript ?? []);
-            const existing = res.peers ?? [];
-            setPeers(Object.fromEntries(existing.map((p) => [p.id, { ...p, stream: null }])));
-            setStatus('joined');
-            await Promise.all(existing.map((p) => callPeer(p.id).catch((e) => console.warn('call failed', e))));
-          },
-        );
-      });
     })();
 
     return () => {
@@ -289,14 +356,9 @@ export function useMeeting({ roomId, name, prefs }: Options) {
       camRef.current.stop(); // really release the camera
       camRef.current = null;
     } else {
-      try {
-        const id = prefsRef.current.videoDeviceId;
-        const s = await navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id } } : true });
-        camRef.current = s.getVideoTracks()[0] ?? null;
-      } catch (e) {
-        setError('Could not start the camera: ' + (e as Error).message);
-        return;
-      }
+      const track = await getTrack('video', deviceRef.current.video);
+      if (!track) return setError('Could not start the camera.');
+      camRef.current = track;
     }
     syncSenders();
     refreshLocal();
@@ -328,19 +390,63 @@ export function useMeeting({ roomId, name, prefs }: Options) {
     }
   }, [stopShare, syncSenders, refreshLocal, broadcastMedia]);
 
+  /** Hot-swap the microphone without leaving the call. Keeps the current mute state. */
+  const switchMic = useCallback(
+    async (deviceId: string) => {
+      const track = await getTrack('audio', deviceId || undefined);
+      if (!track) return setError('Could not switch microphone.');
+      const wasEnabled = micRef.current?.enabled ?? true;
+      micRef.current?.stop();
+      track.enabled = wasEnabled;
+      micRef.current = track;
+      deviceRef.current.audio = deviceId || undefined;
+      setAudioDeviceId(deviceId);
+      syncSenders();
+      refreshLocal();
+      broadcastMedia();
+    },
+    [syncSenders, refreshLocal, broadcastMedia],
+  );
+
+  /** Hot-swap the camera (turns it on if it was off). */
+  const switchCamera = useCallback(
+    async (deviceId: string) => {
+      const track = await getTrack('video', deviceId || undefined);
+      if (!track) return setError('Could not switch camera.');
+      camRef.current?.stop();
+      camRef.current = track;
+      deviceRef.current.video = deviceId || undefined;
+      setVideoDeviceId(deviceId);
+      syncSenders();
+      refreshLocal();
+      broadcastMedia();
+    },
+    [syncSenders, refreshLocal, broadcastMedia],
+  );
+
+  const toggleHand = useCallback(() => {
+    const next = !handRef.current;
+    handRef.current = next;
+    setHandUp(next);
+    socketRef.current?.emit('hand', { raised: next });
+  }, []);
+
+  const sendReaction = useCallback((emoji: string) => socketRef.current?.emit('reaction', { emoji }), []);
   const sendChat = useCallback((text: string) => {
     if (text.trim()) socketRef.current?.emit('chat', { text });
   }, []);
+  const sendTranscript = useCallback((text: string) => socketRef.current?.emit('transcript', { text }), []);
 
-  const sendTranscript = useCallback((text: string) => {
-    socketRef.current?.emit('transcript', { text });
-  }, []);
+  const muteParticipant = useCallback((id: string) => socketRef.current?.emit('host-mute', { to: id }), []);
+  const muteAll = useCallback(() => socketRef.current?.emit('host-mute-all'), []);
+  const removeParticipant = useCallback((id: string) => socketRef.current?.emit('host-kick', { to: id }), []);
 
   const leave = useCallback(() => teardownRef.current(), []);
 
   return {
-    status, error, selfId, localStream, peers, audioOn, videoOn, sharing, chat, transcript,
-    hasMic: !!micRef.current,
-    toggleAudio, toggleVideo, toggleShare, sendChat, sendTranscript, leave,
+    status, error, selfId, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
+    audioDeviceId, videoDeviceId, chat, transcript, reactions,
+    toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
+    sendChat, sendTranscript, muteParticipant, muteAll, removeParticipant, leave,
   };
 }

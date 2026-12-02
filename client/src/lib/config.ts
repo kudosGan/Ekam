@@ -1,10 +1,23 @@
-export const SERVER_URL: string =
-  import.meta.env.VITE_SERVER_URL || `${window.location.protocol}//${window.location.hostname}:3001`;
+// Same origin by default: in dev Vite proxies /socket.io to the signaling server, in production the
+// signaling server also serves the built client. Override with VITE_SERVER_URL for a split deployment.
+export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL || window.location.origin;
 
-// STUN only. For peers behind symmetric NATs / strict firewalls add a TURN server here.
+const env = import.meta.env;
+
+// STUN is free but only works for ~80% of networks. Set VITE_TURN_URL (+ username/credential) to add a
+// TURN relay for peers behind symmetric NATs / strict firewalls. Comma-separate several URLs if needed.
 export const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
+  ...(env.VITE_TURN_URL
+    ? [
+        {
+          urls: env.VITE_TURN_URL.split(',').map((s) => s.trim()),
+          username: env.VITE_TURN_USERNAME,
+          credential: env.VITE_TURN_CREDENTIAL,
+        } satisfies RTCIceServer,
+      ]
+    : []),
 ];
 
 export const MAX_PARTICIPANTS = 6;

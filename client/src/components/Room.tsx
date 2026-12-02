@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Copy, Check, Loader2 } from 'lucide-react';
+import { Copy, Check, Loader2, WifiOff } from 'lucide-react';
 import { MAX_PARTICIPANTS, inviteLink } from '../lib/config';
 import type { Session } from '../lib/types';
 import { useMeeting } from '../hooks/useMeeting';
 import { useOllama } from '../hooks/useOllama';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import VideoGrid from './VideoGrid';
+import type { TileData } from './VideoTile';
 import ControlBar, { type PanelId } from './ControlBar';
 import ParticipantsPanel from './ParticipantsPanel';
 import ChatPanel from './ChatPanel';
@@ -21,6 +22,7 @@ export default function Room({ session, onLeave }: Props) {
   const m = useMeeting(session);
   const ollama = useOllama();
   const [open, setOpen] = useState<Set<PanelId>>(new Set());
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const joined = m.status === 'joined';
@@ -28,6 +30,18 @@ export default function Room({ session, onLeave }: Props) {
   const speech = useSpeechRecognition(joined && m.audioOn, m.sendTranscript);
 
   const peers = useMemo(() => Object.values(m.peers), [m.peers]);
+  const selfKey = m.selfId ?? 'me';
+  const amHost = !!m.selfId && m.hostId === m.selfId;
+
+  const tiles = useMemo<TileData[]>(() => {
+    const rx = (id: string) => m.reactions.filter((r) => r.id === id).map(({ key, emoji }) => ({ key, emoji }));
+    return [
+      { id: selfKey, name: session.name, stream: m.localStream, isLocal: true, audio: m.audioOn, video: m.videoOn, screen: m.sharing, hand: m.handUp, isHost: amHost, reactions: rx(selfKey) },
+      ...peers.map((p) => ({ id: p.id, name: p.name, stream: p.stream, audio: p.audio, video: p.video, screen: p.screen, hand: p.hand, isHost: p.id === m.hostId, reactions: rx(p.id) })),
+    ];
+  }, [selfKey, session.name, m.localStream, m.audioOn, m.videoOn, m.sharing, m.handUp, m.reactions, m.hostId, amHost, peers]);
+
+  const rows = useMemo(() => tiles.map(({ id, name, isLocal, isHost, audio, video, hand }) => ({ id, name, isLocal, isHost, audio, video, hand })), [tiles]);
 
   const togglePanel = useCallback((p: PanelId) => {
     setOpen((prev) => {
@@ -37,7 +51,6 @@ export default function Room({ session, onLeave }: Props) {
       return next;
     });
   }, []);
-  const closePanel = (p: PanelId) => togglePanel(p);
 
   const leave = () => {
     m.leave(); // release camera/mic immediately, then navigate away
@@ -50,26 +63,22 @@ export default function Room({ session, onLeave }: Props) {
     window.setTimeout(() => setCopied(false), 1500);
   };
 
+  const back = <button className="btn btn-primary" onClick={onLeave}>Back to lobby</button>;
+
   if (m.status === 'full') {
     return (
-      <StatusScreen
-        title="This meeting is full"
-        action={<button className="btn btn-primary" onClick={onLeave}>Back to lobby</button>}
-      >
+      <StatusScreen title="This meeting is full" action={back}>
         Room <span className="font-mono text-neutral-200">{session.roomId}</span> already has the maximum of {MAX_PARTICIPANTS} participants. Ask the host to
         free a spot, or start a new meeting.
       </StatusScreen>
     );
   }
-
-  if (m.status === 'error') {
-    return (
-      <StatusScreen title="Couldn’t join" action={<button className="btn btn-primary" onClick={onLeave}>Back to lobby</button>}>
-        {m.error ?? 'Something went wrong.'}
-      </StatusScreen>
-    );
+  if (m.status === 'kicked') {
+    return <StatusScreen title="You were removed" action={back}>{m.error}</StatusScreen>;
   }
-
+  if (m.status === 'error') {
+    return <StatusScreen title="Couldn’t join" action={back}>{m.error ?? 'Something went wrong.'}</StatusScreen>;
+  }
   if (m.status === 'connecting') {
     return (
       <StatusScreen title="Joining…" action={<button className="btn btn-ghost" onClick={leave}>Cancel</button>}>
@@ -94,17 +103,30 @@ export default function Room({ session, onLeave }: Props) {
         </span>
       </header>
 
-      {m.error && <p className="bg-red-500/10 px-4 py-1 text-xs text-red-300">{m.error}</p>}
+      {m.status === 'reconnecting' && (
+        <p className="flex items-center justify-center gap-2 bg-amber-500/15 px-4 py-1.5 text-xs text-amber-300" role="status">
+          <WifiOff size={14} /> Connection lost — reconnecting…
+        </p>
+      )}
+      {m.error && m.status === 'joined' && <p className="bg-red-500/10 px-4 py-1 text-xs text-red-300">{m.error}</p>}
 
       <div className="flex min-h-0 flex-1">
         <main className="min-w-0 flex-1">
-          <VideoGrid selfName={session.name} localStream={m.localStream} audioOn={m.audioOn} videoOn={m.videoOn} sharing={m.sharing} peers={peers} />
+          <VideoGrid tiles={tiles} pinnedId={pinnedId} onPin={setPinnedId} />
         </main>
 
         {open.has('participants') && (
-          <ParticipantsPanel selfName={session.name} audioOn={m.audioOn} videoOn={m.videoOn} peers={peers} max={MAX_PARTICIPANTS} onClose={() => closePanel('participants')} />
+          <ParticipantsPanel
+            rows={rows}
+            max={MAX_PARTICIPANTS}
+            amHost={amHost}
+            onMute={m.muteParticipant}
+            onMuteAll={m.muteAll}
+            onRemove={m.removeParticipant}
+            onClose={() => togglePanel('participants')}
+          />
         )}
-        {open.has('chat') && <ChatPanel messages={m.chat} selfId={m.selfId} onSend={m.sendChat} onClose={() => closePanel('chat')} />}
+        {open.has('chat') && <ChatPanel messages={m.chat} selfId={m.selfId} onSend={m.sendChat} onClose={() => togglePanel('chat')} />}
         {open.has('ai') && (
           <AiPanel
             transcript={m.transcript}
@@ -115,7 +137,7 @@ export default function Room({ session, onLeave }: Props) {
             setConfig={ollama.setConfig}
             recheck={ollama.recheck}
             speech={speech}
-            onClose={() => closePanel('ai')}
+            onClose={() => togglePanel('ai')}
           />
         )}
       </div>
@@ -125,11 +147,18 @@ export default function Room({ session, onLeave }: Props) {
         videoOn={m.videoOn}
         sharing={m.sharing}
         hasMic={m.hasMic}
+        handUp={m.handUp}
         openPanels={open}
         participantCount={peers.length + 1}
+        audioDeviceId={m.audioDeviceId}
+        videoDeviceId={m.videoDeviceId}
         onToggleAudio={m.toggleAudio}
         onToggleVideo={m.toggleVideo}
         onToggleShare={m.toggleShare}
+        onToggleHand={m.toggleHand}
+        onReaction={m.sendReaction}
+        onMic={m.switchMic}
+        onCamera={m.switchCamera}
         onTogglePanel={togglePanel}
         onLeave={leave}
       />
