@@ -6,10 +6,15 @@ import {
   MAX_PARTICIPANTS,
   addParticipant,
   cleanName,
+  cleanPassword,
   cleanText,
+  cleanTitle,
+  clearFailures,
   getRoom,
+  isLocked,
   isValidRoomId,
   pushHistory,
+  recordFailure,
   removeParticipant,
   stats,
 } from './rooms.js';
@@ -21,6 +26,18 @@ const origin = process.env.CLIENT_ORIGIN ? process.env.CLIENT_ORIGIN.split(',').
 // Serve the built client from this folder (defaults to ../../client/dist when it exists).
 const STATIC_DIR = process.env.STATIC_DIR || fileURLToPath(new URL('../../client/dist', import.meta.url));
 const serveStatic = createStaticHandler(STATIC_DIR);
+
+// Behind a reverse proxy (Render, Caddy) the real client IP is in X-Forwarded-For. Only trust it when told to,
+// otherwise clients could spoof it to dodge the password lockout.
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+function clientIp(socket) {
+  if (TRUST_PROXY) {
+    const fwd = socket.handshake.headers['x-forwarded-for'];
+    const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0].trim();
+    if (first) return first;
+  }
+  return socket.handshake.address;
+}
 
 const REACTIONS = new Set(['👍', '👏', '❤️', '😂', '🎉', '😮']);
 
@@ -68,8 +85,20 @@ io.on('connection', (socket) => {
       screen: false,
       hand: false,
     };
-    const result = addParticipant(payload.roomId, participant);
-    if (!result.ok) return ack({ ok: false, error: result.error, max: MAX_PARTICIPANTS });
+
+    const key = `${clientIp(socket)}|${payload.roomId}`;
+    if (isLocked(key)) return ack({ ok: false, error: 'LOCKED' });
+
+    const result = addParticipant(payload.roomId, participant, {
+      create: !!payload.create,
+      title: cleanTitle(payload.title),
+      password: cleanPassword(payload.password),
+    });
+    if (!result.ok) {
+      if (result.error === 'WRONG_PASSWORD') recordFailure(key);
+      return ack({ ok: false, error: result.error, max: MAX_PARTICIPANTS });
+    }
+    clearFailures(key);
 
     roomId = payload.roomId;
     socket.join(roomId);
@@ -77,6 +106,8 @@ io.on('connection', (socket) => {
     ack({
       ok: true,
       selfId: socket.id,
+      title: result.room.title,
+      hasPassword: !!result.room.pw,
       hostId: result.room.hostId,
       peers: result.peers,
       chat: result.room.chat,

@@ -92,7 +92,14 @@ client: `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` (see `.env
 Ollama endpoint and model tag are changed in the app (AI panel → gear icon) and stored in `localStorage`.
 
 ## Features
-- Lobby with preview, device pickers, create / join by ID or link; 6-person cap with a clean "meeting is full" screen.
+- Lobby with preview and device pickers. **New meeting** takes a meeting name and a password (a random 6-digit one is
+  suggested; clear it for an open meeting). **Join meeting** takes the meeting ID or a pasted invite link plus the password.
+- **Invite** button (opens automatically for the creator): copies a ready-to-send invitation with the meeting name, ID,
+  password and a one-click link, e.g. `https://…/?room=abc123xyz#pwd=482913`. The password sits in the URL fragment, which
+  browsers never send to the server, so it stays out of server logs.
+- Passwords are stored only as salted scrypt hashes in memory; five wrong attempts lock that client out of that room for
+  a minute. Wrong password, unknown meeting and lockout send you back to the lobby with a clear message.
+- 6-person cap with a clean "meeting is full" screen.
 - Responsive grid, active-speaker ring, pin/spotlight (screen shares auto-spotlight), screen share, chat.
 - Raise hand, emoji reactions, switch mic/camera mid-call.
 - Host (first in the room, transfers when they leave): mute one / mute all / remove — enforced on the server.

@@ -27,20 +27,42 @@ export function newRoomId(): string {
   return Array.from(bytes, (b) => (b % 36).toString(36)).join('') + Math.random().toString(36).slice(2, 5);
 }
 
-/** Accepts a bare room id or a full invite link. */
-export function parseRoomId(input: string): string {
+/** Random 6-digit meeting password. */
+export function newPassword(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return String(n).padStart(6, '0');
+}
+
+/** Accepts a bare room id or a full invite link (`?room=ID#pwd=PASSWORD`). */
+export function parseInvite(input: string): { roomId: string; password?: string } {
   const trimmed = input.trim();
   try {
     const url = new URL(trimmed);
-    return url.searchParams.get('room') ?? trimmed;
+    const roomId = url.searchParams.get('room') ?? trimmed;
+    const password = new URLSearchParams(url.hash.replace(/^#/, '')).get('pwd') ?? undefined;
+    return { roomId, password };
   } catch {
-    return trimmed;
+    return { roomId: trimmed };
   }
 }
 
-export function inviteLink(roomId: string): string {
+/**
+ * The password goes in the URL *fragment* (#pwd=…), which browsers never send to the server,
+ * so it does not end up in server or proxy logs.
+ */
+export function inviteLink(roomId: string, password = ''): string {
   const url = new URL(window.location.href);
   url.search = '';
+  url.hash = '';
   url.searchParams.set('room', roomId);
-  return url.toString();
+  return url.toString() + (password ? `#pwd=${encodeURIComponent(password)}` : '');
+}
+
+export function inviteText(opts: { host: string; title: string; roomId: string; password: string }): string {
+  const lines = [`${opts.host} is inviting you to a Zoomie meeting.`, ''];
+  if (opts.title) lines.push(`Meeting: ${opts.title}`);
+  lines.push(`Meeting ID: ${opts.roomId}`);
+  if (opts.password) lines.push(`Password: ${opts.password}`);
+  lines.push('', `Join: ${inviteLink(opts.roomId, opts.password)}`);
+  return lines.join('\n');
 }

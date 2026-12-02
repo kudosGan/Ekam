@@ -8,3 +8,6 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     autoDeploy: true # redeploy on every push to the default branch
+    envVars:
+      - key: TRUST_PROXY # Render sits behind a proxy; use X-Forwarded-For for the password lockout
+        value: '1'

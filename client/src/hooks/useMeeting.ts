@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { ICE_SERVERS, SERVER_URL } from '../lib/config';
-import type { ChatMessage, JoinPrefs, MeetingStatus, Peer, Reaction, TranscriptEntry } from '../lib/types';
+import { isAuthError, type AuthError, type ChatMessage, type JoinPrefs, type MeetingStatus, type Peer, type Reaction, type TranscriptEntry } from '../lib/types';
 
 interface Options {
   roomId: string;
   name: string;
   prefs: JoinPrefs;
+  password: string;
+  title: string;
+  create: boolean;
+  /** Called when the server refuses the join (wrong/missing password, unknown meeting, lockout). */
+  onAuthError: (e: AuthError) => void;
 }
 
 interface PeerConn {
@@ -19,6 +24,8 @@ interface JoinAck {
   ok: boolean;
   error?: string;
   selfId?: string;
+  title?: string;
+  hasPassword?: boolean;
   hostId?: string;
   peers?: Omit<Peer, 'stream'>[];
   chat?: ChatMessage[];
@@ -44,10 +51,11 @@ async function getTrack(kind: 'audio' | 'video', deviceId?: string): Promise<Med
  * Owns the whole meeting lifecycle: media, socket, one RTCPeerConnection per remote peer (full mesh),
  * chat/transcript/reaction state, auto-reconnect and host moderation. Everything is torn down on unmount.
  */
-export function useMeeting({ roomId, name, prefs }: Options) {
+export function useMeeting({ roomId, name, prefs, password, title: initialTitle, create, onAuthError }: Options) {
   const [status, setStatus] = useState<MeetingStatus>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [selfId, setSelfId] = useState<string | null>(null);
+  const [title, setTitle] = useState(initialTitle);
   const [hostId, setHostId] = useState<string | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
@@ -69,6 +77,8 @@ export function useMeeting({ roomId, name, prefs }: Options) {
   const screenRef = useRef<MediaStreamTrack | null>(null);
   const deviceRef = useRef({ audio: prefs.audioDeviceId, video: prefs.videoDeviceId });
   const handRef = useRef(false);
+  const authErrorRef = useRef(onAuthError);
+  authErrorRef.current = onAuthError;
   const teardownRef = useRef<() => void>(() => {});
 
   // ---- helpers that read refs only (stable) -------------------------------------------------
@@ -106,6 +116,7 @@ export function useMeeting({ roomId, name, prefs }: Options) {
     let cancelled = false;
     let everJoined = false;
     let connectErrors = 0;
+    let currentTitle = initialTitle;
     const conns = connsRef.current;
     const timers = new Set<number>();
 
@@ -217,15 +228,30 @@ export function useMeeting({ roomId, name, prefs }: Options) {
     const join = (socket: Socket) => {
       socket.emit(
         'join',
-        { roomId, name, audio: !!micRef.current?.enabled, video: !!outgoingVideo() },
+        {
+          roomId,
+          name,
+          password,
+          title: currentTitle,
+          // After we were once in the room (reconnect) we may need to re-create it if the server lost it.
+          create: create || everJoined,
+          audio: !!micRef.current?.enabled,
+          video: !!outgoingVideo(),
+        },
         async (res: JoinAck) => {
           if (cancelled) return;
           if (!res.ok) {
-            if (res.error === 'ROOM_FULL') fail('', 'full');
+            if (isAuthError(res.error)) {
+              const code = res.error;
+              fail('', 'error');
+              authErrorRef.current(code);
+            } else if (res.error === 'ROOM_FULL') fail('', 'full');
             else fail(res.error === 'INVALID_ROOM' ? 'That room ID is not valid.' : res.error ?? 'Could not join.');
             return;
           }
           everJoined = true;
+          currentTitle = res.title ?? currentTitle;
+          setTitle(currentTitle);
           closeAllConns(); // after a reconnect the old peer ids are gone
           handRef.current = false;
           setHandUp(false);
@@ -444,7 +470,7 @@ export function useMeeting({ roomId, name, prefs }: Options) {
   const leave = useCallback(() => teardownRef.current(), []);
 
   return {
-    status, error, selfId, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
+    status, error, selfId, title, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
     audioDeviceId, videoDeviceId, chat, transcript, reactions,
     toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
     sendChat, sendTranscript, muteParticipant, muteAll, removeParticipant, leave,

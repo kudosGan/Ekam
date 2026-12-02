@@ -43,13 +43,14 @@ after(() => {
 const newRoom = () => `test-room-${++roomCounter}-${PORT}`;
 
 /** Connects, joins and records every event the server sends us. */
-async function client(roomId, name = 'User') {
+async function client(roomId, name = 'User', extra = {}) {
   const s = io(BASE, { transports: ['websocket'], reconnection: false });
   sockets.push(s);
   await new Promise((r) => s.once('connect', r));
   const events = [];
   s.onAny((ev, data) => events.push([ev, data]));
-  const res = await new Promise((r) => s.emit('join', { roomId, name }, r));
+  // By default behave like the creator (create: true); tests override this for guests.
+  const res = await new Promise((r) => s.emit('join', { roomId, name, create: true, ...extra }, r));
   const id = s.id; // socket.id is cleared after disconnect, so keep it
   return { s, id, res, events, got: (ev) => events.filter(([e]) => e === ev).map(([, d]) => d) };
 }
@@ -81,6 +82,72 @@ describe('room capacity', () => {
   test('rejects invalid room ids', async () => {
     const c = await client('bad id!', 'x');
     assert.deepEqual([c.res.ok, c.res.error], [false, 'INVALID_ROOM']);
+  });
+});
+
+describe('meeting name and password', () => {
+  const guest = (room, password) => client(room, 'Guest', { create: false, password });
+
+  test('a protected room needs the right password; the ack never leaks it', async () => {
+    const room = newRoom();
+    const host = await client(room, 'Host', { title: 'Weekly sync', password: 's3cret' });
+    assert.equal(host.res.title, 'Weekly sync');
+    assert.equal(host.res.hasPassword, true);
+    assert.doesNotMatch(JSON.stringify(host.res), /s3cret/);
+
+    assert.equal((await guest(room, undefined)).res.error, 'PASSWORD_REQUIRED');
+    assert.equal((await guest(room, 'nope')).res.error, 'WRONG_PASSWORD');
+
+    const ok = await guest(room, 's3cret');
+    assert.equal(ok.res.ok, true);
+    assert.equal(ok.res.title, 'Weekly sync');
+    assert.equal(ok.res.peers.length, 1);
+  });
+
+  test('a room without a password lets guests in', async () => {
+    const room = newRoom();
+    const host = await client(room, 'Host', { title: 'Open house' });
+    assert.equal(host.res.hasPassword, false);
+    assert.equal((await guest(room, undefined)).res.ok, true);
+  });
+
+  test('joining a meeting that is not running is refused unless creating', async () => {
+    const room = newRoom();
+    assert.equal((await guest(room, 'x')).res.error, 'ROOM_NOT_FOUND');
+    const host = await client(room, 'Host');
+    host.s.disconnect();
+    await wait(200);
+    assert.equal((await guest(room, undefined)).res.error, 'ROOM_NOT_FOUND', 'empty rooms are deleted');
+  });
+
+  test('a second "create" cannot overwrite the password of a running room', async () => {
+    const room = newRoom();
+    await client(room, 'Host', { password: 'first' });
+    const hijack = await client(room, 'Intruder', { password: 'second', title: 'Hijacked' });
+    assert.equal(hijack.res.error, 'WRONG_PASSWORD');
+    const ok = await guest(room, 'first');
+    assert.notEqual(ok.res.title, 'Hijacked');
+  });
+
+  test('five wrong passwords lock the room for that client, even for the right password', async () => {
+    const room = newRoom();
+    await client(room, 'Host', { password: 'right' });
+    const results = [];
+    for (let i = 0; i < 5; i++) results.push((await guest(room, `wrong${i}`)).res.error);
+    assert.deepEqual(results, Array(5).fill('WRONG_PASSWORD'));
+    assert.equal((await guest(room, 'right')).res.error, 'LOCKED');
+
+    // other rooms are not affected
+    const other = newRoom();
+    await client(other, 'Host2', { password: 'pw' });
+    assert.equal((await guest(other, 'pw')).res.ok, true);
+  });
+
+  test('titles and passwords are length-limited', async () => {
+    const room = newRoom();
+    const host = await client(room, 'Host', { title: 'T'.repeat(500), password: 'p'.repeat(200) });
+    assert.equal(host.res.title.length, 80);
+    assert.equal((await guest(room, 'p'.repeat(64))).res.ok, true, 'only the first 64 chars matter');
   });
 });
 

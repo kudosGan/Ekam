@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Video, VideoOff, Plus, LogIn, AlertTriangle } from 'lucide-react';
-import { MAX_PARTICIPANTS, newRoomId, parseRoomId } from '../lib/config';
+import { Mic, MicOff, Video, VideoOff, Plus, LogIn, AlertTriangle, RefreshCw, Lock } from 'lucide-react';
+import { MAX_PARTICIPANTS, newPassword, newRoomId, parseInvite } from '../lib/config';
 import type { Session } from '../lib/types';
+import type { LobbyPrefill } from '../App';
 
 interface Props {
-  initialRoomId: string;
+  prefill: LobbyPrefill;
   onJoin: (s: Session) => void;
 }
 
-export default function Lobby({ initialRoomId, onJoin }: Props) {
+export default function Lobby({ prefill, onJoin }: Props) {
   const [name, setName] = useState(() => localStorage.getItem('zoomie.name') ?? '');
-  const [roomInput, setRoomInput] = useState(initialRoomId);
+  // Arriving through an invite link (or after a failed join) lands on the Join tab.
+  const [mode, setMode] = useState<'create' | 'join'>(prefill.roomId ? 'join' : 'create');
+  const [title, setTitle] = useState('');
+  const [createPassword, setCreatePassword] = useState(newPassword);
+  const [roomInput, setRoomInput] = useState(prefill.roomId);
+  const [joinPassword, setJoinPassword] = useState(prefill.password);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [audioId, setAudioId] = useState('');
@@ -19,6 +25,12 @@ export default function Lobby({ initialRoomId, onJoin }: Props) {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // After a failed join, put the cursor in the password box.
+  useEffect(() => {
+    if (prefill.notice) passwordRef.current?.focus();
+  }, [prefill.notice]);
 
   // Acquire a preview whenever the toggles / selected devices change. Always stops the previous one.
   useEffect(() => {
@@ -66,15 +78,32 @@ export default function Lobby({ initialRoomId, onJoin }: Props) {
   const cams = devices.filter((d) => d.kind === 'videoinput');
   const trimmed = name.trim();
 
-  const start = (roomId: string) => {
-    if (!trimmed || !roomId) return;
+  const start = (s: { roomId: string; password: string; title: string; create: boolean }) => {
+    if (!trimmed || !s.roomId) return;
     localStorage.setItem('zoomie.name', trimmed);
     onJoin({
-      roomId,
+      ...s,
       name: trimmed,
       prefs: { audio: micOn, video: camOn, audioDeviceId: audioId || undefined, videoDeviceId: videoId || undefined },
     });
   };
+
+  // Pasting a whole invite link fills in both the ID and the password.
+  const onRoomInput = (value: string) => {
+    const invite = parseInvite(value);
+    if (invite.password !== undefined) setJoinPassword(invite.password);
+    setRoomInput(invite.password !== undefined || value.includes('://') ? invite.roomId : value);
+  };
+
+  const tab = (m: 'create' | 'join', label: string) => (
+    <button
+      type="button"
+      onClick={() => setMode(m)}
+      className={`flex-1 rounded-md py-1.5 text-sm font-medium transition ${mode === m ? 'bg-blue-600 text-white' : 'text-neutral-400 hover:text-white'}`}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div className="flex min-h-full items-center justify-center p-4">
@@ -138,40 +167,88 @@ export default function Lobby({ initialRoomId, onJoin }: Props) {
           </div>
         </div>
 
-        {/* Join form */}
-        <div className="flex flex-col justify-center gap-5 rounded-2xl border border-surface-border bg-surface p-6">
+        {/* Create / join */}
+        <div className="flex flex-col justify-center gap-4 rounded-2xl border border-surface-border bg-surface p-6">
           <div>
             <h1 className="text-2xl font-semibold">Zoomie</h1>
-            <p className="text-sm text-neutral-400">
-              Small meetings (up to {MAX_PARTICIPANTS} people) with a private local Llama assistant.
-            </p>
+            <p className="text-sm text-neutral-400">Small meetings (up to {MAX_PARTICIPANTS} people) with a private local Llama assistant.</p>
           </div>
+
+          {prefill.notice && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" /> {prefill.notice}
+            </p>
+          )}
 
           <label className="text-sm text-neutral-300">
             Your name
             <input className="input mt-1" placeholder="e.g. Sarah" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
 
-          <button className="btn btn-primary" disabled={!trimmed} onClick={() => start(newRoomId())}>
-            <Plus size={16} /> Create meeting
-          </button>
-
-          <div className="flex items-center gap-3 text-xs text-neutral-500">
-            <div className="h-px flex-1 bg-surface-border" /> or <div className="h-px flex-1 bg-surface-border" />
+          <div className="flex rounded-lg bg-neutral-900 p-1" role="tablist">
+            {tab('create', 'New meeting')}
+            {tab('join', 'Join meeting')}
           </div>
 
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              start(parseRoomId(roomInput));
-            }}
-          >
-            <input className="input" placeholder="Room ID or invite link" value={roomInput} onChange={(e) => setRoomInput(e.target.value)} />
-            <button className="btn btn-ghost shrink-0" disabled={!trimmed || !roomInput.trim()} type="submit">
-              <LogIn size={16} /> Join
-            </button>
-          </form>
+          {mode === 'create' ? (
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                start({ roomId: newRoomId(), password: createPassword.trim(), title: title.trim() || `${trimmed}'s meeting`, create: true });
+              }}
+            >
+              <label className="block text-sm text-neutral-300">
+                Meeting name
+                <input className="input mt-1" placeholder={`${trimmed || 'Your'}'s meeting`} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
+              </label>
+              <label className="block text-sm text-neutral-300">
+                Password <span className="text-neutral-500">(leave empty for no password)</span>
+                <div className="mt-1 flex gap-2">
+                  <input className="input font-mono" maxLength={64} value={createPassword} onChange={(e) => setCreatePassword(e.target.value)} />
+                  <button type="button" className="btn btn-ghost shrink-0 px-3" onClick={() => setCreatePassword(newPassword())} aria-label="Generate a new password" title="Generate a new password">
+                    <RefreshCw size={16} />
+                  </button>
+                </div>
+              </label>
+              <button className="btn btn-primary w-full" disabled={!trimmed} type="submit">
+                <Plus size={16} /> Create meeting
+              </button>
+              <p className="text-xs text-neutral-500">You&apos;ll get an invitation with the meeting ID and password to send to guests.</p>
+            </form>
+          ) : (
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                start({ roomId: roomInput.trim(), password: joinPassword, title: '', create: false });
+              }}
+            >
+              <label className="block text-sm text-neutral-300">
+                Meeting ID or invite link
+                <input className="input mt-1" placeholder="Paste the invite link or the ID" value={roomInput} onChange={(e) => onRoomInput(e.target.value)} />
+              </label>
+              <label className="block text-sm text-neutral-300">
+                Password
+                <div className="relative mt-1">
+                  <Lock size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+                  <input
+                    ref={passwordRef}
+                    className="input pl-8"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Only if the meeting has one"
+                    maxLength={64}
+                    value={joinPassword}
+                    onChange={(e) => setJoinPassword(e.target.value)}
+                  />
+                </div>
+              </label>
+              <button className="btn btn-primary w-full" disabled={!trimmed || !roomInput.trim()} type="submit">
+                <LogIn size={16} /> Join meeting
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </div>

@@ -10,6 +10,8 @@ services:
         VITE_TURN_USERNAME: ${VITE_TURN_USERNAME:-}
         VITE_TURN_CREDENTIAL: ${VITE_TURN_CREDENTIAL:-}
     restart: unless-stopped
+    environment:
+      TRUST_PROXY: '1' # behind Caddy: use X-Forwarded-For for the password lockout
     expose:
       - '3001'
 

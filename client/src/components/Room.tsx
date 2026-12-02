@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Copy, Check, Loader2, WifiOff } from 'lucide-react';
-import { MAX_PARTICIPANTS, inviteLink } from '../lib/config';
-import type { Session } from '../lib/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2, UserPlus, WifiOff } from 'lucide-react';
+import { MAX_PARTICIPANTS } from '../lib/config';
+import type { AuthError, Session } from '../lib/types';
+import InviteModal from './InviteModal';
 import { useMeeting } from '../hooks/useMeeting';
 import { useOllama } from '../hooks/useOllama';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
@@ -19,16 +20,26 @@ import StatusScreen from './StatusScreen';
 interface Props {
   session: Session;
   onLeave: () => void;
+  onAuthFail: (e: AuthError) => void;
 }
 
-export default function Room({ session, onLeave }: Props) {
-  const m = useMeeting(session);
+export default function Room({ session, onLeave, onAuthFail }: Props) {
+  const m = useMeeting({ ...session, onAuthError: onAuthFail });
   const ollama = useOllama();
   const assistant = useAssistant(ollama.config, m.transcript, m.chat, ollama.recheck);
   const [open, setOpen] = useState<Set<PanelId>>(new Set());
   const [pinnedId, setPinnedId] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
   const [ended, setEnded] = useState(false);
+
+  // The person who just created the meeting sees the invitation right away.
+  const inviteShown = useRef(false);
+  useEffect(() => {
+    if (session.create && m.status === 'joined' && !inviteShown.current) {
+      inviteShown.current = true;
+      setShowInvite(true);
+    }
+  }, [session.create, m.status]);
 
   const joined = m.status === 'joined' && !ended;
   // Transcribe only our own mic, only while unmuted and joined; every client labels its own speech.
@@ -70,12 +81,6 @@ export default function Room({ session, onLeave }: Props) {
     else onLeave();
   };
 
-  const copy = async () => {
-    await navigator.clipboard.writeText(inviteLink(session.roomId));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  };
-
   const back = <button className="btn btn-primary" onClick={onLeave}>Back to lobby</button>;
 
   if (ended) {
@@ -109,12 +114,12 @@ export default function Room({ session, onLeave }: Props) {
   return (
     <div className="flex h-full flex-col bg-neutral-950">
       <header className="flex items-center justify-between border-b border-surface-border px-4 py-2 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">Zoomie</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate font-semibold">{m.title || 'Zoomie'}</span>
           <span className="text-neutral-500">·</span>
-          <span className="font-mono text-neutral-300">{session.roomId}</span>
-          <button onClick={copy} className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white" aria-label="Copy invite link" title="Copy invite link">
-            {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+          <span className="shrink-0 font-mono text-neutral-300" title="Meeting ID">{session.roomId}</span>
+          <button onClick={() => setShowInvite(true)} className="flex shrink-0 items-center gap-1 rounded-md bg-neutral-800 px-2 py-1 text-xs hover:bg-neutral-700" title="Invite people">
+            <UserPlus size={14} /> Invite
           </button>
         </div>
         <span className="text-xs text-neutral-400">
@@ -163,6 +168,10 @@ export default function Room({ session, onLeave }: Props) {
           />
         )}
       </div>
+
+      {showInvite && (
+        <InviteModal host={session.name} title={m.title} roomId={session.roomId} password={session.password} onClose={() => setShowInvite(false)} />
+      )}
 
       <ControlBar
         audioOn={m.audioOn}
