@@ -54,6 +54,15 @@ With `DOMAIN=localhost` you get `https://localhost` using Caddy's internal CA. W
 `cd client && npm run build`, then `cd server && npm start` serves the app and signaling on one port (put your own
 TLS proxy in front).
 
+### Run it on GitHub (Codespaces, no other service)
+1. On the repo page click **Code → Codespaces → Create codespace on main**.
+2. Wait for setup (installs and builds, a couple of minutes). The server starts by itself and the app opens in a browser tab.
+3. Open the **Ports** tab, right-click port **3001 → Port Visibility → Public**. The address in that row
+   (`https://<name>-3001.app.github.dev`) works on any device; share it to invite others.
+
+It runs only while the codespace is running (it stops itself after an idle period), and the address changes if you
+make a new codespace. Free accounts get a monthly allowance of codespace hours.
+
 ### One-click hosting on Render (free, public HTTPS link)
 1. Sign in at https://render.com with your GitHub account.
 2. **New → Blueprint**, pick the `Zoomie` repo, and click **Apply**. Render reads [render.yaml](render.yaml), builds the
