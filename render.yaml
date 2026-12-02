@@ -2,7 +2,7 @@
 # Render injects PORT itself; the server reads it. WebSockets work out of the box.
 services:
   - type: web
-    name: zoomie
+    name: ekam
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile

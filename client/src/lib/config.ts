@@ -59,7 +59,7 @@ export function inviteLink(roomId: string, password = ''): string {
 }
 
 export function inviteText(opts: { host: string; title: string; roomId: string; password: string }): string {
-  const lines = [`${opts.host} is inviting you to a Zoomie meeting.`, ''];
+  const lines = [`${opts.host} is inviting you to an Ekam meeting.`, ''];
   if (opts.title) lines.push(`Meeting: ${opts.title}`);
   lines.push(`Meeting ID: ${opts.roomId}`);
   if (opts.password) lines.push(`Password: ${opts.password}`);

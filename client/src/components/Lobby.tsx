@@ -10,7 +10,7 @@ interface Props {
 }
 
 export default function Lobby({ prefill, onJoin }: Props) {
-  const [name, setName] = useState(() => localStorage.getItem('zoomie.name') ?? '');
+  const [name, setName] = useState(() => localStorage.getItem('ekam.name') ?? localStorage.getItem('zoomie.name') ?? '');
   // Arriving through an invite link (or after a failed join) lands on the Join tab.
   const [mode, setMode] = useState<'create' | 'join'>(prefill.roomId ? 'join' : 'create');
   const [title, setTitle] = useState('');
@@ -80,7 +80,7 @@ export default function Lobby({ prefill, onJoin }: Props) {
 
   const start = (s: { roomId: string; password: string; title: string; create: boolean }) => {
     if (!trimmed || !s.roomId) return;
-    localStorage.setItem('zoomie.name', trimmed);
+    localStorage.setItem('ekam.name', trimmed);
     onJoin({
       ...s,
       name: trimmed,
@@ -170,7 +170,7 @@ export default function Lobby({ prefill, onJoin }: Props) {
         {/* Create / join */}
         <div className="flex flex-col justify-center gap-4 rounded-2xl border border-surface-border bg-surface p-6">
           <div>
-            <h1 className="text-2xl font-semibold">Zoomie</h1>
+            <h1 className="text-2xl font-semibold">Ekam</h1>
             <p className="text-sm text-neutral-400">Small meetings (up to {MAX_PARTICIPANTS} people) with a private local Llama assistant.</p>
           </div>
 

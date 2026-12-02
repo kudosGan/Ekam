@@ -1,4 +1,4 @@
-# Zoomie – small-room video meetings with a local Llama assistant
+# Ekam – small-room video meetings with a local Llama assistant
 
 Peer-to-peer WebRTC (full mesh, max 6 people per room) + Socket.io signaling + Ollama-powered AI side panel.
 
@@ -6,7 +6,7 @@ Peer-to-peer WebRTC (full mesh, max 6 people per room) + Socket.io signaling + O
 link. (Free hosting: if nobody has used it for ~15 minutes the first load takes about a minute to wake up.)
 
 ```
-zoomie/
+ekam/
 ├── server/                      # Socket.io signaling (Node >= 18); also serves client/dist if built
 │   └── src/ index.js, rooms.js, static.js
 ├── client/                      # React + Vite + TS + Tailwind
@@ -47,10 +47,10 @@ docker compose up -d --build    # Caddy gets a Let's Encrypt cert and proxies to
 Every push to `main` also publishes an image to GitHub Container Registry (tags `latest`, the short commit SHA,
 and `vX.Y.Z` for version tags). Run it without building anything:
 ```bash
-docker run -p 3001:3001 ghcr.io/kudosgan/zoomie:latest      # http://localhost:3001 (put TLS in front for other devices)
+docker run -p 3001:3001 ghcr.io/kudosgan/ekam:latest      # http://localhost:3001 (put TLS in front for other devices)
 ```
 The published image has no TURN relay baked in; build it yourself with the `VITE_TURN_*` build args if you need one.
-The first publish creates the package as private: on GitHub open *Packages → zoomie → Package settings* and change the
+The first publish creates the package as private: on GitHub open *Packages → ekam → Package settings* and change the
 visibility to public if you want others to pull it.
 
 With `DOMAIN=localhost` you get `https://localhost` using Caddy's internal CA. Without Docker:
@@ -68,8 +68,8 @@ make a new codespace. Free accounts get a monthly allowance of codespace hours.
 
 ### One-click hosting on Render (free, public HTTPS link)
 1. Sign in at https://render.com with your GitHub account.
-2. **New → Blueprint**, pick the `Zoomie` repo, and click **Apply**. Render reads [render.yaml](render.yaml), builds the
-   Dockerfile and gives you `https://zoomie-xxxx.onrender.com`.
+2. **New → Blueprint**, pick the `Ekam` repo, and click **Apply**. Render reads [render.yaml](render.yaml), builds the
+   Dockerfile and gives you `https://ekam-xxxx.onrender.com`.
 3. Share that link; anyone can create or join a meeting from it.
 
 The free plan sleeps after ~15 minutes without traffic (first visit then takes about a minute to wake) and keeps

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_OLLAMA, checkOllama, type OllamaConfig, type OllamaStatus } from '../lib/ollama';
 
-const KEY = 'zoomie.ollama';
+const KEY = 'ekam.ollama';
+const LEGACY_KEY = 'zoomie.ollama'; // settings saved before the rename to Ekam
 
 function load(): OllamaConfig {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
     if (raw) return { ...DEFAULT_OLLAMA, ...(JSON.parse(raw) as Partial<OllamaConfig>) };
   } catch {
     /* ignore */

@@ -1,9 +1,9 @@
 {
-  "name": "Zoomie",
+  "name": "Ekam",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
   "forwardPorts": [3001],
   "portsAttributes": {
-    "3001": { "label": "Zoomie", "onAutoForward": "openBrowser" }
+    "3001": { "label": "Ekam", "onAutoForward": "openBrowser" }
   },
   "postCreateCommand": "cd client && npm ci && npm run build && cd ../server && npm ci",
   "postAttachCommand": "cd server && npm start"

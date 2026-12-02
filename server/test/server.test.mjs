@@ -17,7 +17,7 @@ let roomCounter = 0;
 const sockets = [];
 
 before(async () => {
-  staticDir = mkdtempSync(join(tmpdir(), 'zoomie-static-'));
+  staticDir = mkdtempSync(join(tmpdir(), 'ekam-static-'));
   writeFileSync(join(staticDir, 'index.html'), '<div id="root"></div>');
   child = spawn(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url))], {
     env: { ...process.env, PORT: String(PORT), STATIC_DIR: staticDir },
@@ -263,7 +263,7 @@ describe('static hosting', () => {
 
     const traversal = await fetch(`${BASE}/..%2f..%2fpackage.json`);
     assert.equal(traversal.status, 403, 'paths escaping the static root are refused');
-    assert.doesNotMatch(await traversal.text(), /zoomie-server/, 'no file outside the root is ever served');
+    assert.doesNotMatch(await traversal.text(), /ekam-server/, 'no file outside the root is ever served');
   });
 
   test('health endpoint reports capacity', async () => {
