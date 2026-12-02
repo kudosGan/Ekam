@@ -14,6 +14,64 @@ export const isArtReaction = (id: string) => ART_REACTIONS.some((r) => r.id === 
 const OUT = '#4a2608'; // warm dark outline shared by the animals
 const LINE = { stroke: OUT, strokeWidth: 2.5, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
 
+/* ---------- Angry cat: shaking, hissing, claws out, steaming ---------- */
+function Cat() {
+  const fur = '#f59a2e';
+  return (
+    <g className="art-shake">
+      <g className="art-steam" fill="#fff" stroke="#9aa0a6" strokeWidth="1">
+        <circle cx="12" cy="14" r="3.4" />
+        <circle cx="18" cy="7" r="2.4" />
+      </g>
+      <g className="art-steam s2" fill="#fff" stroke="#9aa0a6" strokeWidth="1">
+        <circle cx="88" cy="14" r="3.4" />
+        <circle cx="82" cy="7" r="2.4" />
+      </g>
+      {/* shoulders and raised paws with claws out */}
+      <path d="M16 100 Q14 80 34 76 L66 76 Q86 80 84 100 Z" fill={fur} {...LINE} />
+      <ellipse cx="50" cy="94" rx="14" ry="9" fill="#fde6c4" />
+      <g className="art-paw">
+        <ellipse cx="19" cy="86" rx="9" ry="8" fill={fur} {...LINE} />
+        <path d="M13 80 l-1 -7 l4 5 M19 78 l0 -8 l3 6 M25 80 l2 -7 l1 7" fill="#fff" stroke={OUT} strokeWidth="1.6" strokeLinejoin="round" />
+      </g>
+      <g className="art-paw p2">
+        <ellipse cx="81" cy="86" rx="9" ry="8" fill={fur} {...LINE} />
+        <path d="M75 80 l-2 -7 l-1 7 M81 78 l0 -8 l-3 6 M87 80 l1 -7 l-4 5" fill="#fff" stroke={OUT} strokeWidth="1.6" strokeLinejoin="round" />
+      </g>
+      {/* flattened, angry ears */}
+      <path d="M14 46 L3 20 L38 28 Z" fill="#e8851c" {...LINE} />
+      <path d="M86 46 L97 20 L62 28 Z" fill="#e8851c" {...LINE} />
+      <path d="M15 38 L9 26 L30 30 Z" fill="#f4a3a3" />
+      <path d="M85 38 L91 26 L70 30 Z" fill="#f4a3a3" />
+      {/* head with fur tufts on the cheeks */}
+      <path d="M6 56 L14 50 L10 60 L16 64 L10 70 L18 70 Z" fill={fur} {...LINE} strokeWidth={1.8} />
+      <path d="M94 56 L86 50 L90 60 L84 64 L90 70 L82 70 Z" fill={fur} {...LINE} strokeWidth={1.8} />
+      <ellipse cx="50" cy="52" rx="37" ry="30" fill={fur} {...LINE} />
+      <path d="M50 24 L50 36 M40 26 L43 37 M60 26 L57 37 M30 31 L35 40 M70 31 L65 40" stroke="#c4650f" strokeWidth="3.2" strokeLinecap="round" />
+      <ellipse cx="50" cy="68" rx="16" ry="10.5" fill="#fde6c4" />
+      {/* furious eyes: slit pupils under heavy slanted lids */}
+      <ellipse cx="33" cy="53" rx="10.5" ry="8.8" fill="#fff" {...LINE} strokeWidth={1.8} />
+      <ellipse cx="67" cy="53" rx="10.5" ry="8.8" fill="#fff" {...LINE} strokeWidth={1.8} />
+      <circle cx="35" cy="55" r="6.2" fill="#d4de3c" />
+      <circle cx="65" cy="55" r="6.2" fill="#d4de3c" />
+      <ellipse cx="35" cy="55" rx="1.9" ry="6" fill="#111" />
+      <ellipse cx="65" cy="55" rx="1.9" ry="6" fill="#111" />
+      <path d="M20 38 L47 57 L47 38 Z" fill={fur} />
+      <path d="M80 38 L53 57 L53 38 Z" fill={fur} />
+      <path d="M19 37 L48 57 M81 37 L52 57" stroke={OUT} strokeWidth="4.4" strokeLinecap="round" />
+      {/* nose and snarl with fangs */}
+      <path d="M44.5 64 h11 l-5.5 6.5 z" fill="#d6455f" {...LINE} strokeWidth={1.6} />
+      <path d="M33 77 Q50 64 67 77 Q50 91 33 77 Z" fill="#6e1414" {...LINE} strokeWidth={2} />
+      <path d="M39 74 l4 11 l4 -11 M53 74 l4 11 l4 -11" fill="#fff" stroke={OUT} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M4 66 L22 69 M5 76 L23 73 M96 66 L78 69 M95 76 L77 73" stroke="#6b4a2b" strokeWidth="2" strokeLinecap="round" />
+      {/* anger mark */}
+      <g className="art-vein" style={{ transformOrigin: '70px 14px' }} stroke="#e11d2e" strokeWidth="3.4" strokeLinecap="round" fill="none">
+        <path d="M62 8 Q69 9 69 16 M75 6 Q73 13 80 14 M64 22 Q70 20 72 26 M78 22 Q76 18 83 18" />
+      </g>
+    </g>
+  );
+}
+
 /* ---------- Squirrel munching an acorn ---------- */
 function Acorn({ x, y, r = 0, k = 1 }: { x: number; y: number; r?: number; k?: number }) {
   return (
@@ -87,6 +145,7 @@ function Squirrel() {
 }
 
 const ART: Record<string, { el: () => JSX.Element; w: number; h: number }> = {
+  'art:cat': { el: Cat, w: 100, h: 100 },
   'art:squirrel': { el: Squirrel, w: 100, h: 100 },
 };
 
@@ -126,18 +185,6 @@ function LoveDog({ size }: { size: number }) {
   );
 }
 
-/** Angry cat (public/angry-cat.png, 300x~370): shakes with rage, red pulse and an anger mark. */
-function AngryCat({ size }: { size: number }) {
-  return (
-    <span className="art art-dogwrap" style={{ width: (size * 300) / 363, height: size }} role="img" aria-label="Angry cat">
-      <img src="/angry-cat.png" alt="" className="art-dog art-rage" draggable={false} />
-      <svg className="art-anger" viewBox="0 0 40 40" aria-hidden>
-        <path d="M6 14 Q14 14 14 6 M26 6 Q26 14 34 14 M6 26 Q14 26 14 34 M26 34 Q26 26 34 26" />
-      </svg>
-    </span>
-  );
-}
-
 /** Listening dog: attentive pose that sways its head, with sound waves arriving at the ear (public/listening-dog.png, 231x360). */
 function ListeningDog({ size }: { size: number }) {
   return (
@@ -167,7 +214,6 @@ function ReactionAnimated({ id, size }: { id: string; size: number }) {
   if (id === 'art:dog') return <HappyDog size={size} />;
   if (id === 'art:wink') return <WinkingGirl size={size} />;
   if (id === 'art:love') return <LoveDog size={size} />;
-  if (id === 'art:cat') return <AngryCat size={size} />;
   if (id === 'art:listen') return <ListeningDog size={size} />;
   const art = ART[id];
   if (!art) return null;
