@@ -1,6 +1,6 @@
 # Ekam – small-room video meetings with a local Llama assistant
 
-Peer-to-peer WebRTC (full mesh, max 6 people per room) + Socket.io signaling + Ollama-powered AI side panel.
+Peer-to-peer WebRTC (full mesh, max 12 people per room) + Socket.io signaling + Ollama-powered AI side panel.
 
 **Live demo: https://ekam-w7od.onrender.com** — create a meeting with a name and password, then use the Invite button to
 send the invitation. (Free hosting: if nobody has used it for ~15 minutes the first load takes about a minute to wake up.)
@@ -99,7 +99,8 @@ Ollama endpoint and model tag are changed in the app (AI panel → gear icon) an
   browsers never send to the server, so it stays out of server logs.
 - Passwords are stored only as salted scrypt hashes in memory; five wrong attempts lock that client out of that room for
   a minute. Wrong password, unknown meeting and lockout send you back to the lobby with a clear message.
-- 6-person cap with a clean "meeting is full" screen.
+- 12-person cap with a clean "meeting is full" screen. Video quality steps down automatically as the room fills
+  (full quality up to 4 people, then lower bitrate, and half resolution from 7+), so big rooms stay usable.
 - Responsive grid, active-speaker ring, pin/spotlight (screen shares auto-spotlight), screen share, chat.
 - Raise hand, emoji reactions, switch mic/camera mid-call.
 - Host (first in the room, transfers when they leave): mute one / mute all / remove — enforced on the server.
@@ -114,6 +115,10 @@ Ollama endpoint and model tag are changed in the app (AI panel → gear icon) an
   transcript. Muting stops transcription.
 - Llama prompts go only to your local Ollama; the "Ask Llama" thread is private. Context = last ~14k chars of transcript + chat.
 - The server keeps the last 500 chat/transcript items per room in memory only; empty rooms are deleted.
-- Mesh topology: each person uploads their video to every other person, which is why the cap is 6.
+- Mesh topology: each person uploads their video to every other person (11 streams at 12 people), which is why rooms
+  are capped. Quality is best up to ~6 people; 7–12 works but needs decent upload bandwidth and a reasonably modern
+  computer (phones and slow networks may struggle). To go much bigger you would need an SFU server (e.g. LiveKit or
+  mediasoup) instead of a mesh. To change the cap, edit `MAX_PARTICIPANTS` in `server/src/rooms.js` and
+  `client/src/lib/config.ts` (keep them equal).
 - Cleanup: on leave/unmount all tracks are stopped (camera light off), peer connections closed, socket listeners
   removed, audio contexts closed, speech recognition aborted, reaction timers cleared and Llama requests aborted.

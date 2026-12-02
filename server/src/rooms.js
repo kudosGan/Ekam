@@ -1,6 +1,6 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
-export const MAX_PARTICIPANTS = 6;
+export const MAX_PARTICIPANTS = 12; // keep in sync with client/src/lib/config.ts
 const HISTORY_LIMIT = 500;
 export const MAX_PASSWORD_LEN = 64;
 

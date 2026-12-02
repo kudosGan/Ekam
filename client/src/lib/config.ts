@@ -20,7 +20,7 @@ export const ICE_SERVERS: RTCIceServer[] = [
     : []),
 ];
 
-export const MAX_PARTICIPANTS = 6;
+export const MAX_PARTICIPANTS = 12; // keep in sync with server/src/rooms.js
 
 export function newRoomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));

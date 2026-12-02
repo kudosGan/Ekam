@@ -6,8 +6,8 @@ interface Props {
   onPin: (id: string | null) => void;
 }
 
-/** columns by participant count (1-6) */
-const COLS = [1, 1, 2, 2, 2, 3, 3];
+/** columns by participant count (0-12) */
+const COLS = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4];
 
 export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
   // Spotlight: an explicit pin wins; otherwise automatically spotlight whoever is sharing their screen.
@@ -31,7 +31,7 @@ export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
     );
   }
 
-  const cols = COLS[Math.min(tiles.length, 6)];
+  const cols = COLS[Math.min(tiles.length, COLS.length - 1)];
   const rows = Math.ceil(tiles.length / cols);
   return (
     <div

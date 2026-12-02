@@ -56,16 +56,16 @@ async function client(roomId, name = 'User', extra = {}) {
 }
 
 describe('room capacity', () => {
-  test('allows 6 participants and rejects the 7th with ROOM_FULL', async () => {
+  test('allows 12 participants and rejects the 13th with ROOM_FULL', async () => {
     const room = newRoom();
     const results = [];
     const members = [];
-    for (let i = 1; i <= 7; i++) {
+    for (let i = 1; i <= 13; i++) {
       const c = await client(room, `u${i}`);
       members.push(c);
       results.push(c.res.ok ? 'ok' : c.res.error);
     }
-    assert.deepEqual(results, ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ROOM_FULL']);
+    assert.deepEqual(results, [...Array(12).fill('ok'), 'ROOM_FULL']);
 
     members[0].s.disconnect();
     await wait(200);
@@ -74,8 +74,8 @@ describe('room capacity', () => {
 
   test('simultaneous joins never exceed the cap', async () => {
     const room = newRoom();
-    const all = await Promise.all(Array.from({ length: 10 }, (_, i) => client(room, `p${i}`)));
-    assert.equal(all.filter((c) => c.res.ok).length, 6);
+    const all = await Promise.all(Array.from({ length: 16 }, (_, i) => client(room, `p${i}`)));
+    assert.equal(all.filter((c) => c.res.ok).length, 12);
     assert.equal(all.filter((c) => c.res.error === 'ROOM_FULL').length, 4);
   });
 
@@ -269,6 +269,6 @@ describe('static hosting', () => {
   test('health endpoint reports capacity', async () => {
     const body = await (await fetch(`${BASE}/health`)).json();
     assert.equal(body.ok, true);
-    assert.equal(body.max, 6);
+    assert.equal(body.max, 12);
   });
 });

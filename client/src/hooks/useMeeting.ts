@@ -123,12 +123,35 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
     const updatePeer = (id: string, patch: Partial<Peer>) =>
       setPeers((p) => (p[id] ? { ...p, [id]: { ...p[id], ...patch } } : p));
 
+    /**
+     * Full mesh: every extra person multiplies everyone's upload. Shrink video bitrate/resolution as the room
+     * fills (up to 12) so uplinks and CPUs keep up. Safe to call any time; skips peers not negotiated yet.
+     */
+    const applyVideoLimits = () => {
+      const total = conns.size + 1;
+      const [maxBitrate, scale]: [number | undefined, number] =
+        total <= 4 ? [undefined, 1] : total <= 6 ? [800_000, 1] : total <= 9 ? [400_000, 2] : [250_000, 2];
+      conns.forEach(({ pc }) => {
+        const sender = pc.getTransceivers().find((t) => t.receiver.track.kind === 'video')?.sender;
+        if (!sender) return;
+        const params = sender.getParameters();
+        const enc = params.encodings?.[0];
+        if (!enc) return;
+        if (enc.maxBitrate === maxBitrate && (enc.scaleResolutionDownBy ?? 1) === scale) return;
+        if (maxBitrate) enc.maxBitrate = maxBitrate;
+        else delete enc.maxBitrate;
+        enc.scaleResolutionDownBy = scale;
+        sender.setParameters(params).catch(() => {});
+      });
+    };
+
     const createConn = (id: string): PeerConn => {
       const existing = conns.get(id);
       if (existing) return existing;
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       const conn: PeerConn = { pc, pending: [], remoteSet: false };
       conns.set(id, conn);
+      applyVideoLimits(); // a newcomer changes the limit for everyone already connected
 
       pc.onicecandidate = (e) => {
         if (e.candidate) socketRef.current?.emit('signal', { to: id, data: { candidate: e.candidate.toJSON() } });
@@ -156,6 +179,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
       c.pc.oniceconnectionstatechange = null;
       c.pc.close();
       conns.delete(id);
+      applyVideoLimits(); // fewer people: let the remaining connections go back up
     };
     const closeAllConns = () => [...conns.keys()].forEach(closeConn);
 
@@ -188,6 +212,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
             socketRef.current?.emit('signal', { to: from, data: { description: pc.localDescription } });
           }
           await flushPending(conn);
+          applyVideoLimits(); // this connection now has negotiated encodings
         } else if (data.candidate) {
           if (conn.remoteSet) await pc.addIceCandidate(data.candidate).catch(() => {});
           else conn.pending.push(data.candidate);
