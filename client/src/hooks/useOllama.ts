@@ -1,0 +1,45 @@
+import { useCallback, useEffect, useState } from 'react';
+import { DEFAULT_OLLAMA, checkOllama, type OllamaConfig, type OllamaStatus } from '../lib/ollama';
+
+const KEY = 'zoomie.ollama';
+
+function load(): OllamaConfig {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULT_OLLAMA, ...(JSON.parse(raw) as Partial<OllamaConfig>) };
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_OLLAMA;
+}
+
+/** Persisted Ollama endpoint/model + a health poll (every 10s while mounted). */
+export function useOllama() {
+  const [config, setConfigState] = useState<OllamaConfig>(load);
+  const [status, setStatus] = useState<OllamaStatus>({ state: 'checking', models: [] });
+  const [tick, setTick] = useState(0);
+
+  const setConfig = useCallback((c: OllamaConfig) => {
+    localStorage.setItem(KEY, JSON.stringify(c));
+    setConfigState(c);
+  }, []);
+
+  const recheck = useCallback(() => setTick((t) => t + 1), []);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const run = () => {
+      checkOllama(config, ctrl.signal)
+        .then(setStatus)
+        .catch(() => {});
+    };
+    run();
+    const id = window.setInterval(run, 10000);
+    return () => {
+      ctrl.abort();
+      window.clearInterval(id);
+    };
+  }, [config, tick]);
+
+  return { config, setConfig, status, recheck };
+}
