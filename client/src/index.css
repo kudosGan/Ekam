@@ -2,6 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  --surface: #1c1c1e;
+  --surface-raised: #2a2a2d;
+  --surface-border: #3a3a3e;
+}
+
+/* Day mode: remap the neutral palette the components already use. */
+html.light {
+  --surface: #ffffff;
+  --surface-raised: #eef0f3;
+  --surface-border: #d4d7dd;
+  color-scheme: light;
+}
+html.light body,
+html.light .bg-neutral-950 { background-color: #f3f4f6; color: #111827; }
+html.light .bg-neutral-900 { background-color: #ffffff; }
+html.light .bg-neutral-800 { background-color: #e5e7eb; }
+html.light .bg-neutral-700\/80 { background-color: rgb(209 213 219 / 0.85); }
+html.light .hover\:bg-neutral-800:hover,
+html.light .hover\:bg-neutral-700:hover,
+html.light .hover\:bg-neutral-600:hover { background-color: #d1d5db; }
+html.light .text-neutral-100,
+html.light .text-neutral-200 { color: #1f2937; }
+html.light .text-neutral-300 { color: #374151; }
+html.light .text-neutral-400 { color: #4b5563; }
+html.light .text-neutral-500 { color: #6b7280; }
+html.light .hover\:text-white:hover { color: #000; }
+html.light .text-blue-300 { color: #1d4ed8; }
+html.light .text-blue-400 { color: #2563eb; }
+/* overlays on video stay dark, so keep their text light */
+html.light .bg-black\/60,
+html.light .bg-black\/70,
+html.light .bg-black\/80 { color: #fff; }
+html.light .btn-primary,
+html.light .bg-red-600 { color: #fff; }
+
 html,
 body,
 #root {

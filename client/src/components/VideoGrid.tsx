@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import VideoTile, { type TileData } from './VideoTile';
 
 interface Props {
@@ -11,19 +12,31 @@ const COLS = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4];
 
 export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
   // Spotlight: an explicit pin wins; otherwise automatically spotlight whoever is sharing their screen.
-  const spotlight = tiles.length > 1 ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) : undefined;
+  const [minimizedId, setMinimizedId] = useState<string | null>(null);
+  const candidate = tiles.length > 1 ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) : undefined;
+  // A minimized spotlight drops back into the normal grid until it is enlarged again.
+  const spotlight = candidate && candidate.id !== minimizedId ? candidate : undefined;
+  const pin = (id: string) => {
+    setMinimizedId(null);
+    onPin(id === pinnedId ? null : id);
+  };
 
   if (spotlight) {
     const others = tiles.filter((t) => t !== spotlight);
     return (
       <div className="flex h-full w-full flex-col gap-3 p-3 md:flex-row">
         <div className="min-h-0 min-w-0 flex-1">
-          <VideoTile tile={spotlight} pinned={spotlight.id === pinnedId} onPin={() => onPin(spotlight.id === pinnedId ? null : spotlight.id)} />
+          <VideoTile
+            tile={spotlight}
+            pinned={spotlight.id === pinnedId}
+            onPin={() => pin(spotlight.id)}
+            onResize={{ minimized: false, toggle: () => setMinimizedId(spotlight.id) }}
+          />
         </div>
         <div className="flex gap-3 overflow-auto md:w-48 md:flex-col">
           {others.map((t) => (
             <div key={t.id} className="aspect-video w-40 shrink-0 md:w-full">
-              <VideoTile tile={t} compact pinned={false} onPin={() => onPin(t.id)} />
+              <VideoTile tile={t} compact pinned={false} onPin={() => pin(t.id)} />
             </div>
           ))}
         </div>
@@ -42,7 +55,13 @@ export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
       }}
     >
       {tiles.map((t) => (
-        <VideoTile key={t.id} tile={t} pinned={false} onPin={() => onPin(t.id)} />
+        <VideoTile
+          key={t.id}
+          tile={t}
+          pinned={false}
+          onPin={() => pin(t.id)}
+          onResize={t.id === candidate?.id ? { minimized: true, toggle: () => setMinimizedId(null) } : undefined}
+        />
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, Sparkles, PhoneOff, Hand, Smile, Settings2 } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, Sparkles, PhoneOff, Hand, Smile, Settings2, Sun, Moon } from 'lucide-react';
 import { REACTION_EMOJIS } from '../lib/types';
 import DeviceMenu from './DeviceMenu';
 
@@ -23,6 +23,8 @@ interface Props {
   onMic: (id: string) => void;
   onCamera: (id: string) => void;
   onTogglePanel: (p: PanelId) => void;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
   onLeave: () => void;
 }
 
@@ -113,9 +115,14 @@ export default function ControlBar(p: Props) {
         </Btn>
       </div>
 
-      <Btn label="Leave" danger onClick={p.onLeave}>
-        <PhoneOff size={20} />
-      </Btn>
+      <div className="flex gap-1">
+        <Btn label={p.theme === 'dark' ? 'Day mode' : 'Night mode'} onClick={p.onToggleTheme}>
+          {p.theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+        </Btn>
+        <Btn label="Leave" danger onClick={p.onLeave}>
+          <PhoneOff size={20} />
+        </Btn>
+      </div>
     </div>
   );
 }

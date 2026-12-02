@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import Lobby from './components/Lobby';
 import Room from './components/Room';
+import { useTheme } from './hooks/useTheme';
 import { AUTH_MESSAGES, type AuthError, type Session } from './lib/types';
 
 /** Reads an invite link: ?room=ID and optionally #pwd=PASSWORD (the fragment is never sent to a server). */
@@ -17,6 +18,7 @@ export interface LobbyPrefill {
 }
 
 export default function App() {
+  const { theme, toggle: toggleTheme } = useTheme();
   const [session, setSession] = useState<Session | null>(null);
   const [prefill, setPrefill] = useState<LobbyPrefill>(inviteFromUrl);
 
@@ -46,7 +48,7 @@ export default function App() {
 
   if (session) {
     // key => a brand new Room (and fresh media/socket) for every join
-    return <Room key={`${session.roomId}:${session.name}`} session={session} onLeave={leave} onAuthFail={authFailed} />;
+    return <Room key={`${session.roomId}:${session.name}`} session={session} theme={theme} onToggleTheme={toggleTheme} onLeave={leave} onAuthFail={authFailed} />;
   }
   return <Lobby prefill={prefill} onJoin={join} />;
 }

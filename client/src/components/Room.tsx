@@ -19,11 +19,13 @@ import StatusScreen from './StatusScreen';
 
 interface Props {
   session: Session;
+  theme: 'dark' | 'light';
+  onToggleTheme: () => void;
   onLeave: () => void;
   onAuthFail: (e: AuthError) => void;
 }
 
-export default function Room({ session, onLeave, onAuthFail }: Props) {
+export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFail }: Props) {
   const m = useMeeting({ ...session, onAuthError: onAuthFail });
   const ollama = useOllama();
   const assistant = useAssistant(ollama.config, m.transcript, m.chat, ollama.recheck);
@@ -196,6 +198,8 @@ export default function Room({ session, onLeave, onAuthFail }: Props) {
         onMic={m.switchMic}
         onCamera={m.switchCamera}
         onTogglePanel={togglePanel}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
         onLeave={leave}
       />
     </div>

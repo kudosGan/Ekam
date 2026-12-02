@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        surface: { DEFAULT: '#1c1c1e', raised: '#2a2a2d', border: '#3a3a3e' },
+        surface: { DEFAULT: 'var(--surface)', raised: 'var(--surface-raised)', border: 'var(--surface-border)' },
       },
     },
   },

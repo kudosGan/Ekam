@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Crown, Hand, MicOff, MonitorUp, Pin, PinOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Crown, Hand, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
 import { useSpeaking } from '../hooks/useSpeaking';
 
 export interface TileData {
@@ -20,12 +20,28 @@ interface Props {
   pinned: boolean;
   compact?: boolean;
   onPin: () => void;
+  /** Collapse (spotlight) or restore (grid) this tile's large view. Omit when not applicable. */
+  onResize?: { minimized: boolean; toggle: () => void };
 }
 
-export default function VideoTile({ tile, pinned, compact, onPin }: Props) {
+export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Props) {
   const { name, stream, isLocal, audio, video, screen, hand, isHost, reactions } = tile;
   const ref = useRef<HTMLVideoElement>(null);
   const speaking = useSpeaking(stream, audio);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === boxRef.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void boxRef.current?.requestFullscreen?.().catch(() => undefined);
+  };
+  const hoverBtn = 'rounded-md bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-black/80 focus:opacity-100 group-hover:opacity-100';
 
   useEffect(() => {
     const el = ref.current;
@@ -38,6 +54,7 @@ export default function VideoTile({ tile, pinned, compact, onPin }: Props) {
   const showVideo = video && !!stream;
   return (
     <div
+      ref={boxRef}
       className={`group relative min-h-0 overflow-hidden rounded-xl bg-surface transition-shadow ${
         speaking ? 'ring-4 ring-emerald-400' : 'ring-1 ring-surface-border'
       }`}
@@ -70,14 +87,26 @@ export default function VideoTile({ tile, pinned, compact, onPin }: Props) {
         </div>
       )}
 
-      <button
-        onClick={onPin}
-        aria-label={pinned ? 'Unpin' : 'Pin to spotlight'}
-        title={pinned ? 'Unpin' : 'Pin to spotlight'}
-        className="absolute right-2 top-2 rounded-md bg-black/60 p-1.5 opacity-0 transition hover:bg-black/80 focus:opacity-100 group-hover:opacity-100"
-      >
-        {pinned ? <PinOff size={14} /> : <Pin size={14} />}
-      </button>
+      <div className="absolute right-2 top-2 flex gap-1">
+        {onResize && (
+          <button
+            onClick={onResize.toggle}
+            aria-label={onResize.minimized ? 'Enlarge' : 'Minimize'}
+            title={onResize.minimized ? 'Enlarge' : 'Minimize'}
+            className={hoverBtn}
+          >
+            {onResize.minimized ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
+          </button>
+        )}
+        {!compact && (
+          <button onClick={toggleFullscreen} aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen' : 'Full screen'} className={hoverBtn}>
+            {full ? <Minimize size={14} /> : <Maximize size={14} />}
+          </button>
+        )}
+        <button onClick={onPin} aria-label={pinned ? 'Unpin' : 'Pin to spotlight'} title={pinned ? 'Unpin' : 'Pin to spotlight'} className={hoverBtn}>
+          {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+        </button>
+      </div>
 
       {/* floating reactions */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full overflow-hidden">
