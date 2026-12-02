@@ -23,7 +23,7 @@ export default function SettingsModal({ config, status, onSave, onRecheck, onClo
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
       <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-surface-border bg-surface p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-semibold">Llama settings</h3>
+          <h3 className="font-semibold">MurphyGAN settings</h3>
           <button onClick={onClose} aria-label="Close" className="rounded p-1 text-neutral-400 hover:bg-neutral-700">
             <X size={16} />
           </button>

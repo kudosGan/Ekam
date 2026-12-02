@@ -88,3 +88,316 @@ body {
     animation-duration: 0.01s;
   }
 }
+
+/* ---- animated reactions (components/ReactionArt.tsx) ---- */
+.art * {
+  transform-box: view-box;
+}
+.art-bounce {
+  transform-origin: 50px 97px;
+  animation: bounce 0.5s ease-in-out infinite alternate;
+}
+.art-tail {
+  transform-origin: 32px 90px;
+  animation: wag 0.28s ease-in-out infinite alternate;
+}
+.art-head {
+  transform-origin: 50px 60px;
+  animation: tilt 1s ease-in-out infinite alternate;
+}
+.art-tongue {
+  transform-origin: 58px 52px;
+  animation: pant 0.4s ease-in-out infinite alternate;
+}
+.art-open-eye {
+  animation: eyeOpen 2.4s ease-in-out infinite;
+}
+.art-closed-eye {
+  animation: eyeClosed 2.4s ease-in-out infinite;
+}
+.art-sparkle {
+  transform-origin: 126px 26px;
+  animation: sparkle 2.4s ease-in-out infinite;
+}
+.art-shake {
+  transform-origin: 50px 60px;
+  animation: shake 0.16s linear infinite;
+}
+.art-vein {
+  transform-origin: 80px 28px;
+  animation: pulse 0.45s ease-in-out infinite alternate;
+}
+.art-steam {
+  animation: steam 0.9s ease-out infinite;
+}
+.art-steam.s2 {
+  animation-delay: 0.45s;
+}
+.art-bigtail {
+  transform-origin: 62px 92px;
+  animation: wag 0.8s ease-in-out infinite alternate;
+}
+.art-chew {
+  transform-origin: 46px 60px;
+  animation: chew 0.3s ease-in-out infinite alternate;
+}
+.art-nut {
+  transform-origin: 34px 60px;
+  animation: nibble 0.3s ease-in-out infinite alternate;
+}
+.art-cheek {
+  transform-origin: 58px 46px;
+  animation: pulse 0.3s ease-in-out infinite alternate;
+}
+.art-crumb {
+  animation: crumb 0.6s ease-out infinite;
+}
+.art-crumb.c2 {
+  animation-delay: 0.2s;
+}
+.art-crumb.c3 {
+  animation-delay: 0.4s;
+}
+@keyframes wag {
+  from { transform: rotate(-18deg); }
+  to { transform: rotate(18deg); }
+}
+@keyframes bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2px) scaleY(1.02); }
+}
+@keyframes tilt {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+@keyframes pant {
+  from { transform: scaleY(0.75); }
+  to { transform: scaleY(1.15); }
+}
+@keyframes eyeOpen {
+  0%, 38%, 68%, 100% { opacity: 1; }
+  45%, 60% { opacity: 0; }
+}
+@keyframes eyeClosed {
+  0%, 38%, 68%, 100% { opacity: 0; }
+  45%, 60% { opacity: 1; }
+}
+@keyframes sparkle {
+  0%, 40%, 70%, 100% { transform: scale(0); opacity: 0; }
+  52% { transform: scale(1.3) rotate(20deg); opacity: 1; }
+}
+@keyframes shake {
+  0% { transform: translate(-1.6px, 0) rotate(-1.6deg); }
+  50% { transform: translate(1.6px, 1px) rotate(1.6deg); }
+  100% { transform: translate(-1.6px, 0) rotate(-1.6deg); }
+}
+@keyframes pulse {
+  from { transform: scale(0.85); }
+  to { transform: scale(1.15); }
+}
+@keyframes steam {
+  0% { transform: translateY(4px); opacity: 0; }
+  40% { opacity: 0.9; }
+  100% { transform: translateY(-8px); opacity: 0; }
+}
+@keyframes chew {
+  from { transform: rotate(-2deg) translateY(0); }
+  to { transform: rotate(2deg) translateY(1.5px); }
+}
+@keyframes nibble {
+  from { transform: rotate(-5deg) scale(1); }
+  to { transform: rotate(5deg) scale(0.94); }
+}
+@keyframes crumb {
+  0% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(9px, 16px); opacity: 0; }
+}
+/* happy dog (image) */
+.art-dogwrap {
+  position: relative;
+  display: inline-block;
+}
+.art-dog {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 95%;
+  animation: dogbounce 0.5s ease-in-out infinite alternate;
+}
+.art-heart {
+  position: absolute;
+  top: 8%;
+  color: #ff4d6d;
+  font-size: 0.9em;
+  line-height: 1;
+  opacity: 0;
+  animation: heart 1.6s ease-out infinite;
+}
+.art-heart.h1 { left: 6%; }
+.art-heart.h2 { left: 46%; animation-delay: 0.5s; }
+.art-heart.h3 { right: 4%; animation-delay: 1s; }
+@keyframes dogbounce {
+  from { transform: translateY(0) rotate(-4deg) scale(1, 1); }
+  to { transform: translateY(-4%) rotate(4deg) scale(1.03, 0.97); }
+}
+@keyframes heart {
+  0% { transform: translateY(8px) scale(0.5); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-22px) scale(1.1); opacity: 0; }
+}
+.react-pick .art-dogwrap * {
+  animation-play-state: paused;
+}
+.react-pick:hover .art-dogwrap * {
+  animation-play-state: running;
+}
+
+/* angry cat */
+.art-rage {
+  border-radius: 9%;
+  transform-origin: 50% 70%;
+  animation: rage 0.14s linear infinite, rageglow 0.5s ease-in-out infinite alternate;
+}
+.art-anger {
+  position: absolute;
+  top: -6%;
+  right: -8%;
+  width: 34%;
+  height: 34%;
+  fill: none;
+  stroke: #e11d2e;
+  stroke-width: 4;
+  stroke-linecap: round;
+  animation: pulse 0.45s ease-in-out infinite alternate;
+}
+@keyframes rage {
+  0% { transform: translate(-1.5px, 0) rotate(-1.5deg); }
+  50% { transform: translate(1.5px, 1px) rotate(1.5deg); }
+  100% { transform: translate(-1.5px, 0) rotate(-1.5deg); }
+}
+@keyframes rageglow {
+  from { box-shadow: 0 0 0 rgb(225 29 46 / 0); }
+  to { box-shadow: 0 0 14px rgb(225 29 46 / 0.9); }
+}
+/* love */
+.art-love {
+  border-radius: 8%;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  transform-origin: 50% 60%;
+  animation: lovepulse 0.7s ease-in-out infinite alternate;
+}
+@keyframes lovepulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+/* winking girl */
+.art-girl {
+  border-radius: 12%;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  animation: girlsway 1.1s ease-in-out infinite alternate;
+}
+.art-star {
+  position: absolute;
+  top: 26%;
+  right: -10%;
+  color: #ffd54a;
+  font-size: 1em;
+  line-height: 1;
+  text-shadow: 0 0 6px #fff4b0;
+  transform-origin: center;
+  animation: sparkle2 1.1s ease-in-out infinite;
+}
+@keyframes girlsway {
+  from { transform: rotate(-3deg) translateY(0); }
+  to { transform: rotate(3deg) translateY(-2%); }
+}
+@keyframes sparkle2 {
+  0%, 100% { transform: scale(0) rotate(0); opacity: 0; }
+  50% { transform: scale(1.4) rotate(45deg); opacity: 1; }
+}
+/* listening dog */
+.art-listen {
+  transform-origin: 50% 98%;
+  animation: listen 1.8s ease-in-out infinite alternate;
+}
+.art-waves {
+  position: absolute;
+  top: 2%;
+  left: -14%;
+  width: 34%;
+  height: 26%;
+  fill: none;
+  stroke: #60a5fa;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.art-waves path {
+  opacity: 0;
+  animation: wave 1.2s ease-in-out infinite;
+}
+.art-waves .w2 { animation-delay: 0.2s; }
+.art-waves .w3 { animation-delay: 0.4s; }
+@keyframes listen {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(5deg) translateY(-1%); }
+}
+@keyframes wave {
+  0% { opacity: 0; transform: translateX(-5px); }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(4px); }
+}
+/* in the picker the art only moves on hover */
+.react-pick .art * {
+  animation-play-state: paused;
+}
+.react-pick:hover .art *,
+.react-pick:focus-visible .art * {
+  animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+  .art *,
+  .art-dogwrap * {
+    animation: none !important;
+  }
+  .art .art-closed-eye,
+  .art .art-sparkle {
+    opacity: 0;
+  }
+}
+
+/* animated reactions: pop in, then fly up over ~6s */
+.reaction-fly {
+  bottom: 4%;
+  opacity: 0;
+  animation: reaction-fly 6s ease-out both;
+}
+@keyframes reaction-fly {
+  0% { bottom: 4%; transform: translateX(0) scale(0) rotate(-12deg); opacity: 0; }
+  5% { transform: translateX(0) scale(1.4) rotate(8deg); opacity: 1; }
+  10% { transform: translateX(0) scale(0.95) rotate(-4deg); }
+  14% { transform: translateX(calc(var(--dx) * 0.1)) scale(1.05) rotate(3deg); }
+  50% { bottom: 34%; transform: translateX(calc(var(--dx) * 0.55)) scale(1) rotate(-5deg); opacity: 1; }
+  82% { opacity: 1; }
+  100% { bottom: 66%; transform: translateX(var(--dx)) scale(0.9) rotate(6deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-fly {
+    animation: none;
+    opacity: 1;
+    bottom: 20%;
+  }
+}
+
+/* still icons (chat): no motion, no overlay effects */
+.art-still *,
+.art-still *::before,
+.art-still *::after {
+  animation: none !important;
+}
+.art-still .art-heart,
+.art-still .art-star,
+.art-still .art-waves,
+.art-still .art-anger,
+.art-still .art-crumb {
+  display: none;
+}

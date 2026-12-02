@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, Sparkles, PhoneOff, Hand, Smile, Settings2, Sun, Moon } from 'lucide-react';
-import { REACTION_EMOJIS } from '../lib/types';
+import { useRef, useState, type ReactNode } from 'react';
+import { Mic, MicOff, Video, VideoOff, MonitorUp, MonitorOff, Users, MessageSquare, PhoneOff, Hand, Settings2, Sun, Moon } from 'lucide-react';
+import ReactionArt, { ART_REACTIONS } from './ReactionArt';
 import DeviceMenu from './DeviceMenu';
 
 export type PanelId = 'participants' | 'chat' | 'ai';
@@ -56,9 +56,13 @@ function Btn({ label, active, danger, disabled, onClick, children }: {
 export default function ControlBar(p: Props) {
   const [menu, setMenu] = useState<'devices' | 'reactions' | null>(null);
   const close = () => setMenu(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  // The bar scrolls horizontally (overflow-x-auto), which would clip a popup positioned inside it,
+  // so the reaction picker is fixed to the viewport just above the bar instead.
+  const pickerBottom = (barRef.current?.offsetHeight ?? 64) + 8;
 
   return (
-    <div className="flex items-center justify-between gap-2 overflow-x-auto border-t border-surface-border bg-neutral-900 px-4 py-2">
+    <div ref={barRef} className="flex items-center justify-between gap-2 overflow-x-auto border-t border-surface-border bg-neutral-900 px-4 py-2">
       <div className="relative flex gap-1">
         <Btn label={p.audioOn ? 'Mute' : 'Unmute'} disabled={!p.hasMic} onClick={p.onToggleAudio}>
           {p.audioOn ? <Mic size={20} /> : <MicOff size={20} className="text-red-400" />}
@@ -82,25 +86,28 @@ export default function ControlBar(p: Props) {
           <Hand size={20} />
         </Btn>
         <Btn label="React" active={menu === 'reactions'} onClick={() => setMenu(menu === 'reactions' ? null : 'reactions')}>
-          <Smile size={20} />
+          <img src="/react-icon.png" alt="" className="h-5 w-5 rounded-full object-cover" />
         </Btn>
         {menu === 'reactions' && (
           <>
             <div className="fixed inset-0 z-30" onClick={close} />
-            <div className="absolute bottom-full left-1/2 z-40 mb-2 flex -translate-x-1/2 gap-1 rounded-full border border-surface-border bg-surface p-2 shadow-xl">
-              {REACTION_EMOJIS.map((e) => (
-                <button
-                  key={e}
-                  onClick={() => {
-                    p.onReaction(e);
-                    close();
-                  }}
-                  className="rounded-full px-2 py-1 text-2xl transition hover:scale-125 hover:bg-neutral-700"
-                  aria-label={`React ${e}`}
-                >
-                  {e}
-                </button>
-              ))}
+            <div style={{ bottom: pickerBottom }} className="fixed left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-1 rounded-2xl border border-surface-border bg-surface p-2 shadow-xl">
+              <div className="flex gap-1">
+                {ART_REACTIONS.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => {
+                      p.onReaction(r.id);
+                      close();
+                    }}
+                    className="react-pick rounded-xl p-1 transition hover:scale-110 hover:bg-neutral-700"
+                    aria-label={`React: ${r.label}`}
+                    title={r.label}
+                  >
+                    <ReactionArt id={r.id} size={44} />
+                  </button>
+                ))}
+              </div>
             </div>
           </>
         )}
@@ -110,8 +117,11 @@ export default function ControlBar(p: Props) {
         <Btn label="Chat" active={p.openPanels.has('chat')} onClick={() => p.onTogglePanel('chat')}>
           <MessageSquare size={20} />
         </Btn>
-        <Btn label="Llama AI" active={p.openPanels.has('ai')} onClick={() => p.onTogglePanel('ai')}>
-          <Sparkles size={20} />
+        <Btn label="MurphyGAN" active={p.openPanels.has('ai')} onClick={() => p.onTogglePanel('ai')}>
+          <span className="relative inline-flex h-5 w-5">
+            <img src="/murphygan.png" alt="" className="h-5 w-5 rounded-full object-cover" />
+            <img src="/murphy-dog.png" alt="" className="absolute -bottom-1 -right-1.5 h-3 w-3 rounded-full bg-white object-cover ring-1 ring-neutral-900" />
+          </span>
         </Btn>
       </div>
 

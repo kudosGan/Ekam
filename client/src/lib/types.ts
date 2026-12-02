@@ -63,4 +63,3 @@ export const isAuthError = (e: unknown): e is AuthError => typeof e === 'string'
 
 export type MeetingStatus = 'connecting' | 'joined' | 'reconnecting' | 'full' | 'kicked' | 'error';
 
-export const REACTION_EMOJIS = ['👍', '👏', '❤️', '😂', '🎉', '😮'];

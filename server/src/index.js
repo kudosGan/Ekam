@@ -39,7 +39,7 @@ function clientIp(socket) {
   return socket.handshake.address;
 }
 
-const REACTIONS = new Set(['👍', '👏', '❤️', '😂', '🎉', '😮']);
+const REACTIONS = new Set(['👍', '👏', '❤️', '😂', '🎉', '😮', 'art:dog', 'art:love', 'art:listen', 'art:wink', 'art:cat', 'art:squirrel']);
 
 const httpServer = createServer((req, res) => {
   if (req.url === '/health') {

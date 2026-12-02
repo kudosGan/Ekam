@@ -33,7 +33,7 @@ interface JoinAck {
   transcript?: TranscriptEntry[];
 }
 
-const REACTION_MS = 3000;
+const REACTION_MS = 7500; // matches the 6s fly animation plus staggered copies
 const MAX_CONNECT_ERRORS = 3; // before we ever joined: fail fast instead of retrying forever
 
 const audioConstraint = (id?: string): MediaTrackConstraints | boolean => (id ? { deviceId: { exact: id } } : true);

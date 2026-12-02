@@ -10,7 +10,7 @@ export function buildNotesMarkdown(opts: { roomId: string; transcript: Transcrip
 
   const ai = cards.filter((c) => !c.pending && !c.error && c.text.trim());
   if (ai.length) {
-    out.push('## Llama AI', '');
+    out.push('## MurphyGAN AI', '');
     for (const c of ai) out.push(`### ${c.title}`, '', c.text.trim(), '');
   }
 

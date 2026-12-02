@@ -14,7 +14,7 @@ interface Props {
   onDone: () => void;
 }
 
-/** Shown after you leave a meeting that had content: auto-generates a summary + action items with local Llama. */
+/** Shown after you leave a meeting that had content: auto-generates a summary + action items with local MurphyGAN. */
 export default function EndScreen({ roomId, assistant, status, transcript, chat, onDone }: Props) {
   const { cards, busy, summarize, actionItems } = assistant;
   const started = useRef(false);
@@ -44,10 +44,10 @@ export default function EndScreen({ roomId, assistant, status, transcript, chat,
           </p>
         </div>
 
-        {status.state === 'checking' && <p className="text-sm text-neutral-400">Checking for Llama…</p>}
+        {status.state === 'checking' && <p className="text-sm text-neutral-400">Checking for MurphyGAN…</p>}
         {status.state !== 'online' && status.state !== 'checking' && (
           <p className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-300">
-            Llama isn&apos;t available ({status.state === 'offline' ? 'Ollama unreachable' : 'model not installed'}), so no automatic summary. You can still download the raw notes.
+            MurphyGAN isn&apos;t available ({status.state === 'offline' ? 'Ollama unreachable' : 'model not installed'}), so no automatic summary. You can still download the raw notes.
           </p>
         )}
 

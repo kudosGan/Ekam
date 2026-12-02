@@ -23,7 +23,7 @@ interface Props {
 
 const STATUS_UI = {
   checking: { dot: 'bg-neutral-500 animate-pulse', label: 'Checking Ollama…' },
-  online: { dot: 'bg-emerald-400', label: 'Llama ready' },
+  online: { dot: 'bg-emerald-400', label: 'MurphyGAN ready' },
   'model-missing': { dot: 'bg-amber-400', label: 'Model not installed' },
   offline: { dot: 'bg-red-500', label: 'Ollama unreachable' },
 } as const;
@@ -52,7 +52,7 @@ export default function AiPanel({ assistant, transcript, chat, selfId, config, s
   };
 
   const share = (id: number, title: string, text: string) => {
-    onShare(`🦙 Llama — ${title}\n${text}`);
+    onShare(`🐶 MurphyGAN — ${title}\n${text}`);
     setShared(id);
     window.setTimeout(() => setShared((s) => (s === id ? null : s)), 1500);
   };
@@ -60,14 +60,19 @@ export default function AiPanel({ assistant, transcript, chat, selfId, config, s
   return (
     <>
       <PanelShell
-        title="Llama AI Companion"
+        title={
+          <span className="flex items-center gap-2">
+            <img src="/murphy-dog.png" alt="" className="h-6 w-6 rounded-full bg-white object-cover" />
+            MurphyGAN AI Companion
+          </span>
+        }
         onClose={onClose}
         actions={
           <>
             <button onClick={onExport} aria-label="Download meeting notes" title="Download meeting notes (.md)" className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white">
               <Download size={16} />
             </button>
-            <button onClick={() => setShowSettings(true)} aria-label="Llama settings" className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white">
+            <button onClick={() => setShowSettings(true)} aria-label="MurphyGAN settings" className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white">
               <Settings size={16} />
             </button>
           </>
@@ -162,7 +167,7 @@ export default function AiPanel({ assistant, transcript, chat, selfId, config, s
         <form onSubmit={submit} className="sticky bottom-0 flex gap-2 border-t border-surface-border bg-surface p-3">
           <input
             className="input"
-            placeholder="Ask Llama… e.g. What did Sarah say about the deadline?"
+            placeholder="Ask MurphyGAN… e.g. What did Sarah say about the deadline?"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             disabled={status.state !== 'online'}

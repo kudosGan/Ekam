@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Crown, Hand, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
+import ReactionArt, { isArtReaction } from './ReactionArt';
 import { useSpeaking } from '../hooks/useSpeaking';
 
 export interface TileData {
@@ -23,6 +24,14 @@ interface Props {
   /** Collapse (spotlight) or restore (grid) this tile's large view. Omit when not applicable. */
   onResize?: { minimized: boolean; toggle: () => void };
 }
+
+/** Burst pattern for animated reactions: horizontal start (%), delay (s), sideways drift (px), size factor. */
+const FLY = [
+  { left: 8, delay: 0, dx: -30, scale: 1 },
+  { left: 56, delay: 0.3, dx: 40, scale: 0.8 },
+  { left: 30, delay: 0.6, dx: -50, scale: 0.9 },
+  { left: 70, delay: 0.9, dx: 25, scale: 0.7 },
+];
 
 export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Props) {
   const { name, stream, isLocal, audio, video, screen, hand, isHost, reactions } = tile;
@@ -110,11 +119,28 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
 
       {/* floating reactions */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full overflow-hidden">
-        {reactions.map((r, i) => (
-          <span key={r.key} className="reaction-float absolute bottom-8 text-4xl" style={{ left: `${30 + ((i * 17) % 40)}%` }}>
-            {r.emoji}
-          </span>
-        ))}
+        {reactions.map((r, i) =>
+          isArtReaction(r.emoji) ? (
+            // a burst: several copies pop in one after another and fly up on different paths
+            FLY.map((f, j) => (
+              <span
+                key={`${r.key}-${j}`}
+                className="reaction-fly absolute"
+                style={{
+                  left: `${(f.left + i * 13) % 80}%`,
+                  animationDelay: `${f.delay}s`,
+                  ['--dx' as string]: `${f.dx}px`,
+                }}
+              >
+                <ReactionArt id={r.emoji} size={Math.round((compact ? 40 : 72) * f.scale)} />
+              </span>
+            ))
+          ) : (
+            <span key={r.key} className="reaction-float absolute bottom-8 text-4xl" style={{ left: `${30 + ((i * 17) % 40)}%` }}>
+              {r.emoji}
+            </span>
+          ),
+        )}
       </div>
 
       <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs">
