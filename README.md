@@ -41,6 +41,15 @@ Signaling goes through the same HTTPS origin, so nothing else to configure. Note
 cp .env.example .env            # set DOMAIN=meet.example.com (DNS pointing at the host, ports 80/443 open)
 docker compose up -d --build    # Caddy gets a Let's Encrypt cert and proxies to the Node app
 ```
+Every push to `main` also publishes an image to GitHub Container Registry (tags `latest`, the short commit SHA,
+and `vX.Y.Z` for version tags). Run it without building anything:
+```bash
+docker run -p 3001:3001 ghcr.io/kudosgan/zoomie:latest      # http://localhost:3001 (put TLS in front for other devices)
+```
+The published image has no TURN relay baked in; build it yourself with the `VITE_TURN_*` build args if you need one.
+The first publish creates the package as private: on GitHub open *Packages → zoomie → Package settings* and change the
+visibility to public if you want others to pull it.
+
 With `DOMAIN=localhost` you get `https://localhost` using Caddy's internal CA. Without Docker:
 `cd client && npm run build`, then `cd server && npm start` serves the app and signaling on one port (put your own
 TLS proxy in front).
