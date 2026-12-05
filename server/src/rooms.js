@@ -93,11 +93,19 @@ export function addParticipant(roomId, participant, { create = false, title = ''
     if (!passwordMatches(room.pw, password)) return { ok: false, error: 'WRONG_PASSWORD' };
   }
   if (room.participants.size >= MAX_PARTICIPANTS) return { ok: false, error: 'ROOM_FULL' };
+  room.emptySince = null;
   const peers = [...room.participants.values()];
   room.participants.set(participant.id, participant);
   if (!room.hostId) room.hostId = participant.id;
   return { ok: true, room, peers };
 }
+
+/** How long an empty meeting stays joinable (default 6 hours). */
+const EMPTY_ROOM_TTL_MS = Number(process.env.ROOM_TTL_MS) || 6 * 60 * 60_000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, r] of rooms) if (r.participants.size === 0 && r.emptySince && now - r.emptySince > EMPTY_ROOM_TTL_MS) rooms.delete(id);
+}, 60_000).unref();
 
 /** Removes a participant. Returns the new hostId if the host changed (else undefined). */
 export function removeParticipant(roomId, socketId) {
@@ -105,7 +113,9 @@ export function removeParticipant(roomId, socketId) {
   if (!room) return undefined;
   room.participants.delete(socketId);
   if (room.participants.size === 0) {
-    rooms.delete(roomId);
+    // Keep the empty room around so people can rejoin (refresh, dropped connection, late joiner).
+    room.hostId = null;
+    room.emptySince = Date.now();
     return undefined;
   }
   if (room.hostId === socketId) {
