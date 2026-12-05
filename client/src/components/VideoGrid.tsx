@@ -5,6 +5,10 @@ interface Props {
   tiles: TileData[];
   pinnedId: string | null;
   onPin: (id: string | null) => void;
+  amHost?: boolean;
+  /** Latest layout the host pushed to the room (n changes on every push). */
+  roomLayout?: { layout: string; n: number } | null;
+  onShareLayout?: (layout: string) => void;
 }
 
 /** columns by participant count (0-12) */
@@ -50,19 +54,43 @@ function bestFit(n: number, w: number, h: number) {
 
 export default function VideoGrid(props: Props) {
   const [layout, setLayout] = useState<Layout>('auto');
+  const [sync, setSync] = useState(false);
+  const { amHost, roomLayout, onShareLayout, ...gridProps } = props;
+  // The host's pushed layout applies to everyone else; they can still pick their own afterwards.
+  useEffect(() => {
+    if (!amHost && roomLayout && LAYOUTS.some((l) => l.id === roomLayout.layout)) setLayout(roomLayout.layout as Layout);
+  }, [roomLayout, amHost]);
+  const choose = (l: Layout) => {
+    setLayout(l);
+    if (amHost && sync) onShareLayout?.(l);
+  };
   const [speaker, setSpeaker] = useState<Speaker>(null);
   const reportSpeaking = useCallback((id: string) => setSpeaker((s) => (s && s.id === id && Date.now() - s.at < 1000 ? s : { id, at: Date.now() })), []);
   return (
     <div className="relative h-full w-full">
       <SpeakingContext.Provider value={reportSpeaking}>
-        <Inner {...props} layout={layout} speaker={speaker} />
+        <Inner {...gridProps} layout={layout} speaker={speaker} />
       </SpeakingContext.Provider>
       {props.tiles.length > 1 && (
+        <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
+        {amHost && (
+          <label className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-xs text-white backdrop-blur">
+            <input
+              type="checkbox"
+              checked={sync}
+              onChange={(e) => {
+                setSync(e.target.checked);
+                if (e.target.checked) onShareLayout?.(layout);
+              }}
+            />
+            For everyone
+          </label>
+        )}
         <select
           value={layout}
-          onChange={(e) => setLayout(e.target.value as Layout)}
+          onChange={(e) => choose(e.target.value as Layout)}
           aria-label="Layout"
-          className="absolute right-4 top-4 z-10 rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-xs text-white backdrop-blur"
+          className="rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-xs text-white backdrop-blur"
         >
           {LAYOUTS.map((l) => (
             <option key={l.id} value={l.id}>
@@ -70,6 +98,7 @@ export default function VideoGrid(props: Props) {
             </option>
           ))}
         </select>
+        </div>
       )}
     </div>
   );

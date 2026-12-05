@@ -27,6 +27,7 @@ interface JoinAck {
   title?: string;
   hasPassword?: boolean;
   elapsedMs?: number;
+  layout?: string | null;
   hostId?: string;
   peers?: Omit<Peer, 'stream'>[];
   chat?: ChatMessage[];
@@ -60,6 +61,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [unmuteAsk, setUnmuteAsk] = useState(false);
+  const [roomLayout, setRoomLayout] = useState<{ layout: string; n: number } | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
   const [audioOn, setAudioOn] = useState(false);
@@ -287,6 +289,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           setError(null);
           setSelfId(res.selfId ?? null);
           setHostId(res.hostId ?? null);
+          if (res.layout) setRoomLayout({ layout: res.layout, n: Date.now() });
           setChat(res.chat ?? []);
           setTranscript(res.transcript ?? []);
           const existing = res.peers ?? [];
@@ -352,6 +355,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           broadcastMedia();
         }
       });
+      socket.on('room-layout', (layout: string) => setRoomLayout({ layout, n: Date.now() }));
       socket.on('unmute-request', () => setUnmuteAsk(true));
       socket.on('host', (id: string) => setHostId(id));
 
@@ -494,6 +498,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const sendTranscript = useCallback((text: string) => socketRef.current?.emit('transcript', { text }), []);
 
   const muteParticipant = useCallback((id: string) => socketRef.current?.emit('host-mute', { to: id }), []);
+  const shareLayout = useCallback((layout: string) => socketRef.current?.emit('host-layout', { layout }), []);
   const askUnmute = useCallback((id: string) => socketRef.current?.emit('host-ask-unmute', { to: id }), []);
   const dismissUnmuteAsk = useCallback(() => setUnmuteAsk(false), []);
   const muteAll = useCallback(() => socketRef.current?.emit('host-mute-all'), []);
@@ -505,6 +510,6 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
     status, error, selfId, title, startedAt, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
     audioDeviceId, videoDeviceId, chat, transcript, reactions,
     toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
-    sendChat, sendTranscript, muteParticipant, askUnmute, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
+    sendChat, sendTranscript, muteParticipant, askUnmute, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
   };
 }

@@ -110,6 +110,7 @@ io.on('connection', (socket) => {
       hasPassword: !!result.room.pw,
       elapsedMs: Math.max(0, Date.now() - result.room.startedAt), // relative, so client clock skew doesn't matter
       hostId: result.room.hostId,
+      layout: result.room.layout ?? null,
       peers: result.peers,
       chat: result.room.chat,
       transcript: result.room.transcript,
@@ -165,6 +166,14 @@ io.on('connection', (socket) => {
   // ---- host moderation (enforced server side) ----
   socket.on('host-mute', ({ to } = {}) => {
     if (isHost() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('force-mute');
+  });
+
+  const LAYOUTS = new Set(['auto', 'uniform', 'fill', 'speaker', 'bottom', 'float', 'active', 'flexible']);
+  socket.on('host-layout', ({ layout } = {}) => {
+    const r = room();
+    if (!r || !isHost() || !LAYOUTS.has(layout)) return;
+    r.layout = layout;
+    socket.to(roomId).emit('room-layout', layout);
   });
 
   socket.on('host-ask-unmute', ({ to } = {}) => {

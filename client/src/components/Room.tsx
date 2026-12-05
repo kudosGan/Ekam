@@ -156,7 +156,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
 
       <div className="flex min-h-0 flex-1">
         <main className="min-w-0 flex-1">
-          <VideoGrid tiles={tiles} pinnedId={pinnedId} onPin={setPinnedId} />
+          <VideoGrid tiles={tiles} pinnedId={pinnedId} onPin={setPinnedId} amHost={amHost} roomLayout={m.roomLayout} onShareLayout={m.shareLayout} />
         </main>
 
         {open.has('participants') && (
