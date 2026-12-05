@@ -8,7 +8,7 @@ export interface LayoutOption {
 /** Tiny schematic of each layout: filled boxes are video tiles. */
 function LayoutIcon({ id, size = 36 }: { id: string; size?: number }) {
   const r = (x: number, y: number, w: number, h: number, hi = false) => (
-    <rect key={`${x}-${y}-${w}-${h}`} x={x} y={y} width={w} height={h} rx="1.5" fill="currentColor" opacity={hi ? 1 : 0.55} />
+    <rect key={`${x}-${y}-${w}-${h}`} x={x} y={y} width={w} height={h} rx="1.5" fill="currentColor" opacity={hi ? 1 : 0.55} stroke="#0b0b0b" strokeWidth="0.8" />
   );
   const shapes: Record<string, JSX.Element[]> = {
     auto: [r(2, 3, 11, 8), r(15, 3, 11, 8), r(2, 13, 11, 8), r(15, 13, 11, 8, true)],

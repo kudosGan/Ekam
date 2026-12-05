@@ -94,6 +94,11 @@ client: `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` (see `.env
 Ollama endpoint and model tag are changed in the app (AI panel → gear icon) and stored in `localStorage`.
 
 ## Features
+- **Layouts**: pick how the meeting is shown from the layout icon (top-right of the video area). The host can also tick
+  *For everyone* to push their layout to all participants.
+
+  ![Meeting layouts](docs/layouts.png)
+
 - Lobby with preview and device pickers. **New meeting** takes a meeting name and a password (a random 6-digit one is
   suggested; clear it for an open meeting). **Join meeting** takes the meeting ID or a pasted invite link plus the password.
 - **Invite** button (opens automatically for the creator): copies a ready-to-send invitation with the meeting name, ID,
