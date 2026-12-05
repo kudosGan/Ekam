@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import VideoTile, { type TileData } from './VideoTile';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import VideoTile, { SpeakingContext, type TileData } from './VideoTile';
 
 interface Props {
   tiles: TileData[];
@@ -23,16 +23,19 @@ function useNarrow() {
   return narrow;
 }
 
-type Layout = 'auto' | 'uniform' | 'fill' | 'speaker' | 'bottom' | 'float';
+type Layout = 'auto' | 'uniform' | 'fill' | 'speaker' | 'bottom' | 'float' | 'active' | 'flexible';
 const LAYOUTS: { id: Layout; label: string }[] = [
   { id: 'auto', label: 'Auto' },
   { id: 'uniform', label: 'Uniform tiles (16:9)' },
   { id: 'fill', label: 'Fill screen' },
+  { id: 'active', label: 'Active speaker (follows voice)' },
+  { id: 'flexible', label: 'Flexible speaker (gallery after 15s quiet)' },
   { id: 'speaker', label: 'Spotlight + side strip' },
   { id: 'bottom', label: 'Spotlight + bottom strip' },
   { id: 'float', label: 'Spotlight, floating tiles' },
 ];
 const GAP = 12;
+const QUIET_MS = 15_000;
 
 /** Largest equal 16:9 tile size that fits n tiles in a w x h box. */
 function bestFit(n: number, w: number, h: number) {
@@ -47,9 +50,13 @@ function bestFit(n: number, w: number, h: number) {
 
 export default function VideoGrid(props: Props) {
   const [layout, setLayout] = useState<Layout>('auto');
+  const [speaker, setSpeaker] = useState<Speaker>(null);
+  const reportSpeaking = useCallback((id: string) => setSpeaker((s) => (s && s.id === id && Date.now() - s.at < 1000 ? s : { id, at: Date.now() })), []);
   return (
     <div className="relative h-full w-full">
-      <Inner {...props} layout={layout} />
+      <SpeakingContext.Provider value={reportSpeaking}>
+        <Inner {...props} layout={layout} speaker={speaker} />
+      </SpeakingContext.Provider>
       {props.tiles.length > 1 && (
         <select
           value={layout}
@@ -68,8 +75,19 @@ export default function VideoGrid(props: Props) {
   );
 }
 
-function Inner({ tiles, pinnedId, onPin, layout }: Props & { layout: Layout }) {
+type Speaker = { id: string; at: number } | null;
+
+function Inner({ tiles, pinnedId, onPin, layout, speaker }: Props & { layout: Layout; speaker: Speaker }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const [, tick] = useState(0);
+  // Re-render once the quiet period passes so the flexible layout can fall back to the gallery.
+  useEffect(() => {
+    if (layout !== 'flexible' || !speaker) return;
+    const t = window.setTimeout(() => tick((n) => n + 1), Math.max(0, speaker.at + QUIET_MS - Date.now()) + 50);
+    return () => window.clearTimeout(t);
+  }, [layout, speaker]);
+  const followSpeaker = layout === 'active' || layout === 'flexible';
+  const speakerTile = followSpeaker && speaker && (layout === 'active' || Date.now() - speaker.at < QUIET_MS) ? tiles.find((t) => t.id === speaker.id) : undefined;
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const el = boxRef.current;
@@ -85,7 +103,7 @@ function Inner({ tiles, pinnedId, onPin, layout }: Props & { layout: Layout }) {
   const [minimizedId, setMinimizedId] = useState<string | null>(null);
   const candidate =
     tiles.length > 1
-      ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) ?? (layout === 'speaker' || layout === 'bottom' || layout === 'float' ? tiles[0] : undefined)
+      ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) ?? speakerTile ?? (layout === 'active' ? tiles[0] : undefined) ?? (layout === 'speaker' || layout === 'bottom' || layout === 'float' ? tiles[0] : undefined)
       : undefined;
   // A minimized spotlight drops back into the normal grid until it is enlarged again.
   const spotlight = candidate && candidate.id !== minimizedId ? candidate : undefined;
@@ -118,7 +136,7 @@ function Inner({ tiles, pinnedId, onPin, layout }: Props & { layout: Layout }) {
         </div>
       );
     }
-    const bottom = layout === 'bottom';
+    const bottom = layout === 'bottom' || followSpeaker;
     return (
       <div className={`flex h-full w-full gap-3 p-3 ${bottom ? 'flex-col' : 'flex-col md:flex-row'}`}>
         <div className="min-h-0 min-w-0 flex-1">{main}</div>
@@ -133,7 +151,7 @@ function Inner({ tiles, pinnedId, onPin, layout }: Props & { layout: Layout }) {
     );
   }
 
-  const uniform = layout === 'uniform' || (layout === 'auto' && tiles.length > 4);
+  const uniform = layout === 'uniform' || (layout === 'flexible' && !candidate) || (layout === 'auto' && tiles.length > 4);
   if (uniform) {
     const fit = bestFit(tiles.length, size.w, size.h);
     return (

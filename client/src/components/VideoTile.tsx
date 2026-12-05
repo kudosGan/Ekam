@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Crown, Mic, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
 import RaiseHandArt from './RaiseHandArt';
 import ReactionArt, { isArtReaction } from './ReactionArt';
 import { useSpeaking } from '../hooks/useSpeaking';
+
+/** Lets the grid learn who is speaking without each tile needing a prop. */
+export const SpeakingContext = createContext<(id: string, speaking: boolean) => void>(() => undefined);
 
 export interface TileData {
   id: string;
@@ -40,6 +43,13 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
   const { name, stream, isLocal, audio, video, screen, hand, isHost, reactions, hostAction } = tile;
   const ref = useRef<HTMLVideoElement>(null);
   const speaking = useSpeaking(stream, audio);
+  const reportSpeaking = useContext(SpeakingContext);
+  useEffect(() => {
+    if (!speaking) return;
+    reportSpeaking(tile.id, true);
+    const t = window.setInterval(() => reportSpeaking(tile.id, true), 1000); // keep "last spoke" fresh while talking
+    return () => window.clearInterval(t);
+  }, [speaking, reportSpeaking, tile.id]);
   const boxRef = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
 
