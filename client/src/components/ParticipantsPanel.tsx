@@ -1,4 +1,4 @@
-import { Crown, Hand, Mic, MicOff, UserMinus, Video, VideoOff, VolumeX } from 'lucide-react';
+import { Crown, Hand, ShieldCheck, ShieldOff, UserCog, Mic, MicOff, UserMinus, Video, VideoOff, VolumeX } from 'lucide-react';
 import PanelShell from './PanelShell';
 
 export interface Row {
@@ -6,6 +6,7 @@ export interface Row {
   name: string;
   isLocal?: boolean;
   isHost: boolean;
+  isCohost?: boolean;
   audio: boolean;
   video: boolean;
   hand: boolean;
@@ -15,6 +16,10 @@ interface Props {
   rows: Row[];
   max: number;
   amHost: boolean;
+  /** host or co-host */
+  amMod: boolean;
+  onSetCohost: (id: string, on: boolean) => void;
+  onTransferHost: (id: string) => void;
   onMute: (id: string) => void;
   onAskUnmute: (id: string) => void;
   waitingRoom: boolean;
@@ -28,17 +33,17 @@ interface Props {
   onClose: () => void;
 }
 
-export default function ParticipantsPanel({ rows, max, amHost, onMute, onAskUnmute, waitingRoom, waiting, onToggleWaitingRoom, onAdmit, onAdmitAll, onDeny, onMuteAll, onRemove, onClose }: Props) {
+export default function ParticipantsPanel({ rows, max, amHost, amMod, onSetCohost, onTransferHost, onMute, onAskUnmute, waitingRoom, waiting, onToggleWaitingRoom, onAdmit, onAdmitAll, onDeny, onMuteAll, onRemove, onClose }: Props) {
   return (
     <PanelShell title={`Participants (${rows.length}/${max})`} onClose={onClose}>
-      {amHost && rows.length > 1 && (
+      {amMod && rows.length > 1 && (
         <div className="border-b border-surface-border p-3">
           <button className="btn btn-ghost w-full text-xs" onClick={onMuteAll}>
             <VolumeX size={14} /> Mute everyone else
           </button>
         </div>
       )}
-      {amHost && (
+      {amMod && (
         <div className="space-y-2 border-b border-surface-border p-3">
           <label className="flex cursor-pointer items-center justify-between text-sm">
             <span>Waiting room</span>
@@ -72,11 +77,32 @@ export default function ParticipantsPanel({ rows, max, amHost, onMute, onAskUnmu
               {r.isLocal ? ' (You)' : ''}
             </span>
             {r.isHost && <Crown size={14} className="text-amber-300" aria-label="Host" />}
+            {r.isCohost && <ShieldCheck size={14} className="text-sky-300" aria-label="Co-host" />}
             {r.hand && <Hand size={14} className="text-amber-300" aria-label="Hand raised" />}
             {r.audio ? <Mic size={14} className="text-neutral-400" /> : <MicOff size={14} className="text-red-400" />}
             {r.video ? <Video size={14} className="text-neutral-400" /> : <VideoOff size={14} className="text-red-400" />}
-            {amHost && !r.isLocal && (
+            {amMod && !r.isLocal && !r.isHost && (
               <span className="flex gap-1">
+                {amHost && (
+                  <>
+                    <button
+                      onClick={() => onSetCohost(r.id, !r.isCohost)}
+                      aria-label={r.isCohost ? `Remove ${r.name} as co-host` : `Make ${r.name} a co-host`}
+                      title={r.isCohost ? 'Remove co-host' : 'Make co-host'}
+                      className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white"
+                    >
+                      {r.isCohost ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
+                    </button>
+                    <button
+                      onClick={() => window.confirm(`Make ${r.name} the host? You will become a co-host.`) && onTransferHost(r.id)}
+                      aria-label={`Make ${r.name} the host`}
+                      title="Make host"
+                      className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white"
+                    >
+                      <UserCog size={14} />
+                    </button>
+                  </>
+                )}
                 <button
                   onClick={() => (r.audio ? onMute(r.id) : onAskUnmute(r.id))}
                   aria-label={r.audio ? `Mute ${r.name}` : `Ask ${r.name} to unmute`}

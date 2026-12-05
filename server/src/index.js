@@ -64,7 +64,9 @@ io.on('connection', (socket) => {
 
   /** Tells the host who is waiting and whether the waiting room is on. */
   const pushWaiting = (r) => {
-    if (r?.hostId) io.to(r.hostId).emit('waiting-state', { enabled: r.waitingRoom, list: [...r.waiting.values()] });
+    if (!r) return;
+    const state = { enabled: r.waitingRoom, list: [...r.waiting.values()] };
+    for (const id of [r.hostId, ...r.cohosts]) if (id) io.to(id).emit('waiting-state', state);
   };
   const admit = (r, id) => {
     const w = r.waiting.get(id);
@@ -92,6 +94,7 @@ io.on('connection', (socket) => {
     if (newHost) io.to(id).emit('host', newHost);
     const r = getRoom(id);
     if (r) {
+      io.to(id).emit('cohosts', [...r.cohosts]);
       if (r.participants.size === 0) {
         // Nobody is left to admit people: send waiters away (they can simply rejoin, which makes them host).
         for (const wid of r.waiting.keys()) io.to(wid).emit('denied', { reason: 'ended' });
@@ -103,6 +106,7 @@ io.on('connection', (socket) => {
 
   const room = () => (roomId ? getRoom(roomId) : undefined);
   const isHost = () => room()?.hostId === socket.id;
+  const isMod = () => isHost() || !!room()?.cohosts.has(socket.id);
   const sameRoom = (id) => !!room()?.participants.has(id);
 
   socket.on('join', (payload, ack) => {
@@ -164,6 +168,7 @@ io.on('connection', (socket) => {
       elapsedMs: Math.max(0, Date.now() - result.room.startedAt), // relative, so client clock skew doesn't matter
       hostId: result.room.hostId,
       layout: result.room.layout ?? null,
+      cohosts: [...result.room.cohosts],
       token,
       peers: result.peers,
       chat: result.room.chat,
@@ -219,7 +224,7 @@ io.on('connection', (socket) => {
 
   // ---- host moderation (enforced server side) ----
   socket.on('host-mute', ({ to } = {}) => {
-    if (isHost() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('force-mute');
+    if (isMod() && typeof to === 'string' && to !== socket.id && sameRoom(to) && (isHost() || to !== room().hostId)) io.to(to).emit('force-mute');
   });
 
   const LAYOUTS = new Set(['auto', 'uniform', 'fill', 'speaker', 'bottom', 'float', 'active', 'flexible']);
@@ -230,9 +235,30 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('room-layout', layout);
   });
 
+  // Only the host can appoint co-hosts or hand the host role over.
+  socket.on('host-cohost', ({ id, on } = {}) => {
+    const r = room();
+    if (!r || !isHost() || typeof id !== 'string' || id === socket.id || !sameRoom(id)) return;
+    if (on) r.cohosts.add(id);
+    else r.cohosts.delete(id);
+    io.to(roomId).emit('cohosts', [...r.cohosts]);
+    pushWaiting(r);
+  });
+
+  socket.on('host-transfer', ({ id } = {}) => {
+    const r = room();
+    if (!r || !isHost() || typeof id !== 'string' || id === socket.id || !sameRoom(id)) return;
+    r.cohosts.delete(id);
+    r.cohosts.add(socket.id); // the previous host stays on as a co-host
+    r.hostId = id;
+    io.to(roomId).emit('host', id);
+    io.to(roomId).emit('cohosts', [...r.cohosts]);
+    pushWaiting(r);
+  });
+
   socket.on('host-waiting-room', ({ enabled } = {}) => {
     const r = room();
-    if (!r || !isHost()) return;
+    if (!r || !isMod()) return;
     r.waitingRoom = !!enabled;
     if (!r.waitingRoom) for (const wid of [...r.waiting.keys()]) admit(r, wid); // turning it off lets everyone in
     pushWaiting(r);
@@ -240,7 +266,7 @@ io.on('connection', (socket) => {
 
   socket.on('host-admit', ({ id, all } = {}) => {
     const r = room();
-    if (!r || !isHost()) return;
+    if (!r || !isMod()) return;
     if (all) for (const wid of [...r.waiting.keys()]) admit(r, wid);
     else if (typeof id === 'string') admit(r, id);
     pushWaiting(r);
@@ -248,21 +274,23 @@ io.on('connection', (socket) => {
 
   socket.on('host-deny', ({ id } = {}) => {
     const r = room();
-    if (!r || !isHost() || typeof id !== 'string' || !r.waiting.delete(id)) return;
+    if (!r || !isMod() || typeof id !== 'string' || !r.waiting.delete(id)) return;
     io.to(id).emit('denied', { reason: 'denied' });
     pushWaiting(r);
   });
 
   socket.on('host-ask-unmute', ({ to } = {}) => {
-    if (isHost() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('unmute-request');
+    if (isMod() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('unmute-request');
   });
 
   socket.on('host-mute-all', () => {
-    if (isHost()) socket.to(roomId).emit('force-mute');
+    if (isMod()) socket.to(roomId).emit('force-mute');
   });
 
   socket.on('host-kick', ({ to } = {}) => {
-    if (!isHost() || typeof to !== 'string' || to === socket.id || !sameRoom(to)) return;
+    if (!isMod() || typeof to !== 'string' || to === socket.id || !sameRoom(to)) return;
+    const r = room();
+    if (to === r.hostId || (!isHost() && r.cohosts.has(to))) return; // co-hosts cannot remove the host or each other
     const target = io.sockets.sockets.get(to);
     if (!target) return;
     target.emit('kicked');

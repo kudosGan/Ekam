@@ -86,7 +86,7 @@ export function addParticipant(roomId, participant, { create = false, title = ''
   let room = rooms.get(roomId);
   if (!room) {
     if (!create) return { ok: false, error: 'ROOM_NOT_FOUND' };
-    room = { startedAt: Date.now(), title, pw: hashPassword(password), hostId: null, participants: new Map(), chat: [], transcript: [], waitingRoom: false, waiting: new Map(), tokens: new Set() };
+    room = { startedAt: Date.now(), title, pw: hashPassword(password), hostId: null, participants: new Map(), chat: [], transcript: [], waitingRoom: false, waiting: new Map(), tokens: new Set(), cohosts: new Set() };
     rooms.set(roomId, room);
   } else if (room.pw) {
     if (!password) return { ok: false, error: 'PASSWORD_REQUIRED' };
@@ -123,6 +123,7 @@ export function removeParticipant(roomId, socketId) {
   const room = rooms.get(roomId);
   if (!room) return undefined;
   room.participants.delete(socketId);
+  room.cohosts.delete(socketId);
   if (room.participants.size === 0) {
     // Keep the empty room around so people can rejoin (refresh, dropped connection, late joiner).
     room.hostId = null;
@@ -130,7 +131,9 @@ export function removeParticipant(roomId, socketId) {
     return undefined;
   }
   if (room.hostId === socketId) {
-    room.hostId = room.participants.keys().next().value; // longest-present participant
+    // a co-host takes over first, otherwise the longest-present participant
+    room.hostId = [...room.participants.keys()].find((id) => room.cohosts.has(id)) ?? room.participants.keys().next().value;
+    room.cohosts.delete(room.hostId);
     return room.hostId;
   }
   return undefined;

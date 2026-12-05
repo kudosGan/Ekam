@@ -58,16 +58,17 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
   const peers = useMemo(() => Object.values(m.peers), [m.peers]);
   const selfKey = m.selfId ?? 'me';
   const amHost = !!m.selfId && m.hostId === m.selfId;
+  const amMod = amHost || (!!m.selfId && m.cohostIds.includes(m.selfId)); // host or co-host: can moderate
 
   const tiles = useMemo<TileData[]>(() => {
     const rx = (id: string) => m.reactions.filter((r) => r.id === id).map(({ key, emoji }) => ({ key, emoji }));
     return [
-      { id: selfKey, name: session.name, stream: m.localStream, isLocal: true, audio: m.audioOn, video: m.videoOn, screen: m.sharing, hand: m.handUp, isHost: amHost, reactions: rx(selfKey) },
-      ...peers.map((p) => ({ id: p.id, name: p.name, stream: p.stream, audio: p.audio, video: p.video, screen: p.screen, hand: p.hand, isHost: p.id === m.hostId, reactions: rx(p.id), hostAction: amHost ? () => (p.audio ? m.muteParticipant(p.id) : m.askUnmute(p.id)) : undefined })),
+      { id: selfKey, name: session.name, stream: m.localStream, isLocal: true, audio: m.audioOn, video: m.videoOn, screen: m.sharing, hand: m.handUp, isHost: amHost, isCohost: !amHost && amMod, reactions: rx(selfKey) },
+      ...peers.map((p) => ({ id: p.id, name: p.name, stream: p.stream, audio: p.audio, video: p.video, screen: p.screen, hand: p.hand, isHost: p.id === m.hostId, isCohost: m.cohostIds.includes(p.id), reactions: rx(p.id), hostAction: amMod && p.id !== m.hostId ? () => (p.audio ? m.muteParticipant(p.id) : m.askUnmute(p.id)) : undefined })),
     ];
-  }, [selfKey, session.name, m.localStream, m.audioOn, m.videoOn, m.sharing, m.handUp, m.reactions, m.hostId, amHost, peers, m.muteParticipant, m.askUnmute]);
+  }, [selfKey, session.name, m.localStream, m.audioOn, m.videoOn, m.sharing, m.handUp, m.reactions, m.hostId, m.cohostIds, amHost, amMod, peers, m.muteParticipant, m.askUnmute]);
 
-  const rows = useMemo(() => tiles.map(({ id, name, isLocal, isHost, audio, video, hand }) => ({ id, name, isLocal, isHost, audio, video, hand })), [tiles]);
+  const rows = useMemo(() => tiles.map(({ id, name, isLocal, isHost, isCohost, audio, video, hand }) => ({ id, name, isLocal, isHost, isCohost, audio, video, hand })), [tiles]);
 
   const togglePanel = useCallback((p: PanelId) => {
     setOpen((prev) => {
@@ -153,7 +154,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
           <WifiOff size={14} /> Connection lost — reconnecting…
         </p>
       )}
-      {amHost && m.waitingList.length > 0 && (
+      {amMod && m.waitingList.length > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-3 bg-emerald-500/15 px-4 py-1.5 text-xs text-emerald-200" role="status">
           <span className="font-semibold">{m.waitingList[0].name}</span>
           {m.waitingList.length > 1 && <span>and {m.waitingList.length - 1} more</span>}
@@ -182,6 +183,9 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
             rows={rows}
             max={MAX_PARTICIPANTS}
             amHost={amHost}
+            amMod={amMod}
+            onSetCohost={m.setCohost}
+            onTransferHost={m.transferHost}
             onMute={m.muteParticipant}
             onAskUnmute={m.askUnmute}
             waitingRoom={m.waitingRoom}

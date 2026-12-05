@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Crown, Mic, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
+import { Crown, Mic, ShieldCheck, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
 import RaiseHandArt from './RaiseHandArt';
 import ReactionArt, { isArtReaction } from './ReactionArt';
 import { useSpeaking } from '../hooks/useSpeaking';
+import './VideoTile.css';
 
 /** Lets the grid learn who is speaking without each tile needing a prop. */
 export const SpeakingContext = createContext<(id: string, speaking: boolean) => void>(() => undefined);
@@ -17,6 +18,7 @@ export interface TileData {
   screen: boolean;
   hand: boolean;
   isHost: boolean;
+  isCohost?: boolean;
   reactions: { key: string; emoji: string }[];
   /** Host only: mute this person (if unmuted) or ask them to unmute (if muted). */
   hostAction?: () => void;
@@ -63,7 +65,7 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
     if (document.fullscreenElement) void document.exitFullscreen();
     else void boxRef.current?.requestFullscreen?.().catch(() => undefined);
   };
-  const hoverBtn = 'rounded-md bg-black/60 p-1.5 text-white opacity-0 transition hover:bg-black/80 focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100';
+  const hoverBtn = 'video-tile__btn';
 
   useEffect(() => {
     const el = ref.current;
@@ -77,9 +79,7 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
   return (
     <div
       ref={boxRef}
-      className={`group relative min-h-0 overflow-hidden rounded-xl bg-surface transition-shadow ${
-        speaking ? 'ring-4 ring-emerald-400' : 'ring-1 ring-surface-border'
-      }`}
+      className={`video-tile ${speaking ? 'video-tile--speaking' : ''}`}
     >
       {/* Always mounted so remote audio keeps playing when the camera is off. Local is muted to avoid echo. */}
       <video
@@ -87,16 +87,14 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
         autoPlay
         playsInline
         muted={isLocal}
-        className={`h-full w-full ${screen ? 'object-contain' : 'object-cover'} ${isLocal && !screen ? '-scale-x-100' : ''} ${
-          showVideo ? '' : 'invisible'
+        className={`video-tile__video ${screen ? 'video-tile__video--screen' : ''} ${isLocal && !screen ? 'video-tile__video--mirrored' : ''} ${
+          showVideo ? '' : 'video-tile__video--hidden'
         }`}
       />
       {!showVideo && (
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="video-tile__placeholder">
           <div
-            className={`flex items-center justify-center rounded-full bg-blue-600 font-semibold uppercase ${
-              compact ? 'h-12 w-12 text-xl' : 'h-20 w-20 text-3xl'
-            }`}
+            className={`video-tile__avatar ${compact ? 'video-tile__avatar--compact' : ''}`}
           >
             {name.trim().charAt(0) || '?'}
           </div>
@@ -104,12 +102,12 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
       )}
 
       {hand && (
-        <div className="absolute left-2 top-2 rounded-xl bg-white/90 p-0.5 shadow" title="Hand raised">
+        <div className="video-tile__hand" title="Hand raised">
           <RaiseHandArt size={compact ? 30 : 52} />
         </div>
       )}
 
-      <div className="absolute right-2 top-2 flex gap-1">
+      <div className="video-tile__actions">
         {onResize && (
           <button
             onClick={onResize.toggle}
@@ -131,14 +129,14 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
       </div>
 
       {/* floating reactions */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full overflow-hidden">
+      <div className="video-tile__reactions">
         {reactions.map((r, i) =>
           isArtReaction(r.emoji) ? (
             // a burst: several copies pop in one after another and fly up on different paths
             FLY.map((f, j) => (
               <span
                 key={`${r.key}-${j}`}
-                className="reaction-fly absolute"
+                className="reaction-fly video-tile__fly"
                 style={{
                   left: `${(f.left + i * 13) % 80}%`,
                   animationDelay: `${f.delay}s`,
@@ -149,7 +147,7 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
               </span>
             ))
           ) : (
-            <span key={r.key} className="reaction-float absolute bottom-8 text-4xl" style={{ left: `${30 + ((i * 17) % 40)}%` }}>
+            <span key={r.key} className="reaction-float video-tile__emoji" style={{ left: `${30 + ((i * 17) % 40)}%` }}>
               {r.emoji}
             </span>
           ),
@@ -161,17 +159,18 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
           onClick={hostAction}
           aria-label={audio ? `Mute ${name}` : `Ask ${name} to unmute`}
           title={audio ? 'Mute' : 'Ask to unmute'}
-          className={`absolute left-2 top-2 ${hoverBtn}`}
+          className={`${hoverBtn} video-tile__btn--host`}
         >
           {audio ? <MicOff size={14} /> : <Mic size={14} />}
         </button>
       )}
 
-      <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs">
-        {isHost && <Crown size={12} className="text-amber-300" aria-label="Host" />}
-        {!audio && <MicOff size={12} className="text-red-400" />}
-        {screen && <MonitorUp size={12} className="text-blue-300" />}
-        <span className="max-w-[10rem] truncate">
+      <div className="video-tile__label">
+        {isHost && <Crown size={12} className="video-tile__icon--host" aria-label="Host" />}
+        {tile.isCohost && <ShieldCheck size={12} className="video-tile__icon--cohost" aria-label="Co-host" />}
+        {!audio && <MicOff size={12} className="video-tile__icon--muted" />}
+        {screen && <MonitorUp size={12} className="video-tile__icon--screen" />}
+        <span className="video-tile__name">
           {name}
           {isLocal ? ' (You)' : ''}
         </span>

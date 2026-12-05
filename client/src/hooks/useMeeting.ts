@@ -29,6 +29,7 @@ interface JoinAck {
   elapsedMs?: number;
   layout?: string | null;
   waiting?: boolean;
+  cohosts?: string[];
   token?: string;
   hostId?: string;
   peers?: Omit<Peer, 'stream'>[];
@@ -63,6 +64,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [unmuteAsk, setUnmuteAsk] = useState(false);
+  const [cohostIds, setCohostIds] = useState<string[]>([]);
   const [waitingRoom, setWaitingRoom] = useState(false);
   const [waitingList, setWaitingList] = useState<{ id: string; name: string }[]>([]);
   const [roomLayout, setRoomLayout] = useState<{ layout: string; n: number } | null>(null);
@@ -301,6 +303,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           setError(null);
           setSelfId(res.selfId ?? null);
           setHostId(res.hostId ?? null);
+          setCohostIds(res.cohosts ?? []);
           if (res.layout) setRoomLayout({ layout: res.layout, n: Date.now() });
           setChat(res.chat ?? []);
           setTranscript(res.transcript ?? []);
@@ -367,6 +370,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           broadcastMedia();
         }
       });
+      socket.on('cohosts', (ids: string[]) => setCohostIds(ids ?? []));
       socket.on('admitted', (d: { token?: string }) => {
         joinToken = d?.token;
         join(socket);
@@ -523,6 +527,8 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const muteParticipant = useCallback((id: string) => socketRef.current?.emit('host-mute', { to: id }), []);
   const shareLayout = useCallback((layout: string) => socketRef.current?.emit('host-layout', { layout }), []);
   const setWaitingRoomEnabled = useCallback((enabled: boolean) => socketRef.current?.emit('host-waiting-room', { enabled }), []);
+  const setCohost = useCallback((id: string, on: boolean) => socketRef.current?.emit('host-cohost', { id, on }), []);
+  const transferHost = useCallback((id: string) => socketRef.current?.emit('host-transfer', { id }), []);
   const admit = useCallback((id: string) => socketRef.current?.emit('host-admit', { id }), []);
   const admitAll = useCallback(() => socketRef.current?.emit('host-admit', { all: true }), []);
   const deny = useCallback((id: string) => socketRef.current?.emit('host-deny', { id }), []);
@@ -537,6 +543,6 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
     status, error, selfId, title, startedAt, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
     audioDeviceId, videoDeviceId, chat, transcript, reactions,
     toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
-    sendChat, sendTranscript, muteParticipant, askUnmute, waitingRoom, waitingList, setWaitingRoomEnabled, admit, admitAll, deny, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
+    sendChat, sendTranscript, muteParticipant, askUnmute, cohostIds, setCohost, transferHost, waitingRoom, waitingList, setWaitingRoomEnabled, admit, admitAll, deny, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
   };
 }
