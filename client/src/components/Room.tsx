@@ -63,9 +63,9 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
     const rx = (id: string) => m.reactions.filter((r) => r.id === id).map(({ key, emoji }) => ({ key, emoji }));
     return [
       { id: selfKey, name: session.name, stream: m.localStream, isLocal: true, audio: m.audioOn, video: m.videoOn, screen: m.sharing, hand: m.handUp, isHost: amHost, reactions: rx(selfKey) },
-      ...peers.map((p) => ({ id: p.id, name: p.name, stream: p.stream, audio: p.audio, video: p.video, screen: p.screen, hand: p.hand, isHost: p.id === m.hostId, reactions: rx(p.id) })),
+      ...peers.map((p) => ({ id: p.id, name: p.name, stream: p.stream, audio: p.audio, video: p.video, screen: p.screen, hand: p.hand, isHost: p.id === m.hostId, reactions: rx(p.id), hostAction: amHost ? () => (p.audio ? m.muteParticipant(p.id) : m.askUnmute(p.id)) : undefined })),
     ];
-  }, [selfKey, session.name, m.localStream, m.audioOn, m.videoOn, m.sharing, m.handUp, m.reactions, m.hostId, amHost, peers]);
+  }, [selfKey, session.name, m.localStream, m.audioOn, m.videoOn, m.sharing, m.handUp, m.reactions, m.hostId, amHost, peers, m.muteParticipant, m.askUnmute]);
 
   const rows = useMemo(() => tiles.map(({ id, name, isLocal, isHost, audio, video, hand }) => ({ id, name, isLocal, isHost, audio, video, hand })), [tiles]);
 
@@ -145,6 +145,13 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
           <WifiOff size={14} /> Connection lost — reconnecting…
         </p>
       )}
+      {m.unmuteAsk && (
+        <p className="flex items-center justify-center gap-3 bg-blue-500/15 px-4 py-1.5 text-xs text-blue-200" role="status">
+          The host asked you to unmute.
+          <button className="underline" onClick={() => { if (!m.audioOn) m.toggleAudio(); m.dismissUnmuteAsk(); }}>Unmute</button>
+          <button className="underline" onClick={m.dismissUnmuteAsk}>Dismiss</button>
+        </p>
+      )}
       {m.error && m.status === 'joined' && <p className="bg-red-500/10 px-4 py-1 text-xs text-red-300">{m.error}</p>}
 
       <div className="flex min-h-0 flex-1">
@@ -158,6 +165,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
             max={MAX_PARTICIPANTS}
             amHost={amHost}
             onMute={m.muteParticipant}
+            onAskUnmute={m.askUnmute}
             onMuteAll={m.muteAll}
             onRemove={m.removeParticipant}
             onClose={() => togglePanel('participants')}

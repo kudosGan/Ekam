@@ -167,6 +167,10 @@ io.on('connection', (socket) => {
     if (isHost() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('force-mute');
   });
 
+  socket.on('host-ask-unmute', ({ to } = {}) => {
+    if (isHost() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('unmute-request');
+  });
+
   socket.on('host-mute-all', () => {
     if (isHost()) socket.to(roomId).emit('force-mute');
   });

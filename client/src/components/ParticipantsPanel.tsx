@@ -16,12 +16,13 @@ interface Props {
   max: number;
   amHost: boolean;
   onMute: (id: string) => void;
+  onAskUnmute: (id: string) => void;
   onMuteAll: () => void;
   onRemove: (id: string) => void;
   onClose: () => void;
 }
 
-export default function ParticipantsPanel({ rows, max, amHost, onMute, onMuteAll, onRemove, onClose }: Props) {
+export default function ParticipantsPanel({ rows, max, amHost, onMute, onAskUnmute, onMuteAll, onRemove, onClose }: Props) {
   return (
     <PanelShell title={`Participants (${rows.length}/${max})`} onClose={onClose}>
       {amHost && rows.length > 1 && (
@@ -48,13 +49,12 @@ export default function ParticipantsPanel({ rows, max, amHost, onMute, onMuteAll
             {amHost && !r.isLocal && (
               <span className="flex gap-1">
                 <button
-                  onClick={() => onMute(r.id)}
-                  disabled={!r.audio}
-                  aria-label={`Mute ${r.name}`}
-                  title="Mute"
-                  className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white disabled:opacity-30"
+                  onClick={() => (r.audio ? onMute(r.id) : onAskUnmute(r.id))}
+                  aria-label={r.audio ? `Mute ${r.name}` : `Ask ${r.name} to unmute`}
+                  title={r.audio ? 'Mute' : 'Ask to unmute'}
+                  className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white"
                 >
-                  <VolumeX size={14} />
+                  {r.audio ? <VolumeX size={14} /> : <Mic size={14} />}
                 </button>
                 <button
                   onClick={() => window.confirm(`Remove ${r.name} from the meeting?`) && onRemove(r.id)}

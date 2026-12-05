@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crown, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
+import { Crown, Mic, MicOff, Maximize, Maximize2, Minimize, Minimize2, MonitorUp, Pin, PinOff } from 'lucide-react';
 import RaiseHandArt from './RaiseHandArt';
 import ReactionArt, { isArtReaction } from './ReactionArt';
 import { useSpeaking } from '../hooks/useSpeaking';
@@ -15,6 +15,8 @@ export interface TileData {
   hand: boolean;
   isHost: boolean;
   reactions: { key: string; emoji: string }[];
+  /** Host only: mute this person (if unmuted) or ask them to unmute (if muted). */
+  hostAction?: () => void;
 }
 
 interface Props {
@@ -35,7 +37,7 @@ const FLY = [
 ];
 
 export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Props) {
-  const { name, stream, isLocal, audio, video, screen, hand, isHost, reactions } = tile;
+  const { name, stream, isLocal, audio, video, screen, hand, isHost, reactions, hostAction } = tile;
   const ref = useRef<HTMLVideoElement>(null);
   const speaking = useSpeaking(stream, audio);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -143,6 +145,17 @@ export default function VideoTile({ tile, pinned, compact, onPin, onResize }: Pr
           ),
         )}
       </div>
+
+      {hostAction && !isLocal && (
+        <button
+          onClick={hostAction}
+          aria-label={audio ? `Mute ${name}` : `Ask ${name} to unmute`}
+          title={audio ? 'Mute' : 'Ask to unmute'}
+          className={`absolute left-2 top-2 ${hoverBtn}`}
+        >
+          {audio ? <MicOff size={14} /> : <Mic size={14} />}
+        </button>
+      )}
 
       <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 text-xs">
         {isHost && <Crown size={12} className="text-amber-300" aria-label="Host" />}
