@@ -9,6 +9,7 @@ import {
   cleanPassword,
   cleanText,
   cleanTitle,
+  checkAccess,
   clearFailures,
   getRoom,
   isLocked,
@@ -58,7 +59,30 @@ io.on('connection', (socket) => {
   /** @type {string | null} */
   let roomId = null;
 
+  /** Room this socket is waiting to be admitted to (waiting room). */
+  let waitingIn = null;
+
+  /** Tells the host who is waiting and whether the waiting room is on. */
+  const pushWaiting = (r) => {
+    if (r?.hostId) io.to(r.hostId).emit('waiting-state', { enabled: r.waitingRoom, list: [...r.waiting.values()] });
+  };
+  const admit = (r, id) => {
+    const w = r.waiting.get(id);
+    if (!w) return;
+    r.waiting.delete(id);
+    const token = randomUUID();
+    r.tokens.add(token);
+    io.to(id).emit('admitted', { token });
+  };
+  const stopWaiting = () => {
+    if (!waitingIn) return;
+    const r = getRoom(waitingIn);
+    waitingIn = null;
+    if (r?.waiting.delete(socket.id)) pushWaiting(r);
+  };
+
   const leave = () => {
+    stopWaiting();
     if (!roomId) return;
     const id = roomId;
     roomId = null;
@@ -66,6 +90,15 @@ io.on('connection', (socket) => {
     const newHost = removeParticipant(id, socket.id);
     socket.to(id).emit('peer-left', socket.id);
     if (newHost) io.to(id).emit('host', newHost);
+    const r = getRoom(id);
+    if (r) {
+      if (r.participants.size === 0) {
+        // Nobody is left to admit people: send waiters away (they can simply rejoin, which makes them host).
+        for (const wid of r.waiting.keys()) io.to(wid).emit('denied', { reason: 'ended' });
+        r.waiting.clear();
+        r.tokens.clear();
+      } else if (newHost) pushWaiting(r);
+    }
   };
 
   const room = () => (roomId ? getRoom(roomId) : undefined);
@@ -89,6 +122,22 @@ io.on('connection', (socket) => {
     const key = `${clientIp(socket)}|${payload.roomId}`;
     if (isLocked(key)) return ack({ ok: false, error: 'LOCKED' });
 
+    // Waiting room: strangers wait for the host. Admitted users / reconnecting members carry a token.
+    const existing = getRoom(payload.roomId);
+    if (existing?.waitingRoom && existing.participants.size > 0 && !(typeof payload.token === 'string' && existing.tokens.has(payload.token))) {
+      const err = checkAccess(payload.roomId, cleanPassword(payload.password));
+      if (err) {
+        if (err === 'WRONG_PASSWORD') recordFailure(key);
+        return ack({ ok: false, error: err, max: MAX_PARTICIPANTS });
+      }
+      clearFailures(key);
+      stopWaiting();
+      waitingIn = payload.roomId;
+      existing.waiting.set(socket.id, { id: socket.id, name: participant.name });
+      pushWaiting(existing);
+      return ack({ ok: true, waiting: true });
+    }
+
     const result = addParticipant(payload.roomId, participant, {
       create: !!payload.create,
       title: cleanTitle(payload.title),
@@ -100,8 +149,12 @@ io.on('connection', (socket) => {
     }
     clearFailures(key);
 
+    stopWaiting();
     roomId = payload.roomId;
+    const token = randomUUID();
+    result.room.tokens.add(token);
     socket.join(roomId);
+    if (result.room.hostId === socket.id) pushWaiting(result.room);
     socket.to(roomId).emit('peer-joined', participant);
     ack({
       ok: true,
@@ -111,6 +164,7 @@ io.on('connection', (socket) => {
       elapsedMs: Math.max(0, Date.now() - result.room.startedAt), // relative, so client clock skew doesn't matter
       hostId: result.room.hostId,
       layout: result.room.layout ?? null,
+      token,
       peers: result.peers,
       chat: result.room.chat,
       transcript: result.room.transcript,
@@ -174,6 +228,29 @@ io.on('connection', (socket) => {
     if (!r || !isHost() || !LAYOUTS.has(layout)) return;
     r.layout = layout;
     socket.to(roomId).emit('room-layout', layout);
+  });
+
+  socket.on('host-waiting-room', ({ enabled } = {}) => {
+    const r = room();
+    if (!r || !isHost()) return;
+    r.waitingRoom = !!enabled;
+    if (!r.waitingRoom) for (const wid of [...r.waiting.keys()]) admit(r, wid); // turning it off lets everyone in
+    pushWaiting(r);
+  });
+
+  socket.on('host-admit', ({ id, all } = {}) => {
+    const r = room();
+    if (!r || !isHost()) return;
+    if (all) for (const wid of [...r.waiting.keys()]) admit(r, wid);
+    else if (typeof id === 'string') admit(r, id);
+    pushWaiting(r);
+  });
+
+  socket.on('host-deny', ({ id } = {}) => {
+    const r = room();
+    if (!r || !isHost() || typeof id !== 'string' || !r.waiting.delete(id)) return;
+    io.to(id).emit('denied', { reason: 'denied' });
+    pushWaiting(r);
   });
 
   socket.on('host-ask-unmute', ({ to } = {}) => {

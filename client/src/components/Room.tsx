@@ -107,6 +107,14 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
   if (m.status === 'error') {
     return <StatusScreen title="Couldn’t join" action={back}>{m.error ?? 'Something went wrong.'}</StatusScreen>;
   }
+  if (m.status === 'waiting') {
+    return (
+      <StatusScreen title="Waiting for the host" action={<button className="btn btn-ghost" onClick={leave}>Leave</button>}>
+        <p className="mb-3">The host will let you in shortly.</p>
+        <Loader2 className="mx-auto animate-spin" />
+      </StatusScreen>
+    );
+  }
   if (m.status === 'connecting') {
     return (
       <StatusScreen title="Joining…" action={<button className="btn btn-ghost" onClick={leave}>Cancel</button>}>
@@ -145,6 +153,16 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
           <WifiOff size={14} /> Connection lost — reconnecting…
         </p>
       )}
+      {amHost && m.waitingList.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-3 bg-emerald-500/15 px-4 py-1.5 text-xs text-emerald-200" role="status">
+          <span className="font-semibold">{m.waitingList[0].name}</span>
+          {m.waitingList.length > 1 && <span>and {m.waitingList.length - 1} more</span>}
+          <span>{m.waitingList.length > 1 ? 'are' : 'is'} waiting to join.</span>
+          <button className="underline" onClick={() => m.admit(m.waitingList[0].id)}>Admit {m.waitingList.length > 1 ? 'first' : ''}</button>
+          {m.waitingList.length > 1 && <button className="underline" onClick={m.admitAll}>Admit all</button>}
+          <button className="underline" onClick={() => m.deny(m.waitingList[0].id)}>Deny</button>
+        </div>
+      )}
       {m.unmuteAsk && (
         <p className="flex items-center justify-center gap-3 bg-blue-500/15 px-4 py-1.5 text-xs text-blue-200" role="status">
           The host asked you to unmute.
@@ -166,6 +184,12 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
             amHost={amHost}
             onMute={m.muteParticipant}
             onAskUnmute={m.askUnmute}
+            waitingRoom={m.waitingRoom}
+            waiting={m.waitingList}
+            onToggleWaitingRoom={m.setWaitingRoomEnabled}
+            onAdmit={m.admit}
+            onAdmitAll={m.admitAll}
+            onDeny={m.deny}
             onMuteAll={m.muteAll}
             onRemove={m.removeParticipant}
             onClose={() => togglePanel('participants')}

@@ -86,7 +86,7 @@ export function addParticipant(roomId, participant, { create = false, title = ''
   let room = rooms.get(roomId);
   if (!room) {
     if (!create) return { ok: false, error: 'ROOM_NOT_FOUND' };
-    room = { startedAt: Date.now(), title, pw: hashPassword(password), hostId: null, participants: new Map(), chat: [], transcript: [] };
+    room = { startedAt: Date.now(), title, pw: hashPassword(password), hostId: null, participants: new Map(), chat: [], transcript: [], waitingRoom: false, waiting: new Map(), tokens: new Set() };
     rooms.set(roomId, room);
   } else if (room.pw) {
     if (!password) return { ok: false, error: 'PASSWORD_REQUIRED' };
@@ -106,6 +106,17 @@ setInterval(() => {
   const now = Date.now();
   for (const [id, r] of rooms) if (r.participants.size === 0 && r.emptySince && now - r.emptySince > EMPTY_ROOM_TTL_MS) rooms.delete(id);
 }, 60_000).unref();
+
+/** Password check only (no insert). Returns an error code or null. Used before parking someone in the waiting room. */
+export function checkAccess(roomId, password = '') {
+  const room = rooms.get(roomId);
+  if (!room) return 'ROOM_NOT_FOUND';
+  if (room.pw) {
+    if (!password) return 'PASSWORD_REQUIRED';
+    if (!passwordMatches(room.pw, password)) return 'WRONG_PASSWORD';
+  }
+  return null;
+}
 
 /** Removes a participant. Returns the new hostId if the host changed (else undefined). */
 export function removeParticipant(roomId, socketId) {

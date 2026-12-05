@@ -28,6 +28,8 @@ interface JoinAck {
   hasPassword?: boolean;
   elapsedMs?: number;
   layout?: string | null;
+  waiting?: boolean;
+  token?: string;
   hostId?: string;
   peers?: Omit<Peer, 'stream'>[];
   chat?: ChatMessage[];
@@ -61,6 +63,8 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [unmuteAsk, setUnmuteAsk] = useState(false);
+  const [waitingRoom, setWaitingRoom] = useState(false);
+  const [waitingList, setWaitingList] = useState<{ id: string; name: string }[]>([]);
   const [roomLayout, setRoomLayout] = useState<{ layout: string; n: number } | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
@@ -254,6 +258,8 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
       setPeers({});
     };
 
+    let joinToken: string | undefined; // proves we were admitted / already in the room (survives reconnects)
+
     /** Runs on the first connect AND after every automatic reconnect (new socket id => fresh join). */
     const join = (socket: Socket) => {
       socket.emit(
@@ -267,6 +273,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           create: create || everJoined,
           audio: !!micRef.current?.enabled,
           video: !!outgoingVideo(),
+          token: joinToken,
         },
         async (res: JoinAck) => {
           if (cancelled) return;
@@ -279,7 +286,12 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
             else fail(res.error === 'INVALID_ROOM' ? 'That room ID is not valid.' : res.error ?? 'Could not join.');
             return;
           }
+          if (res.waiting) {
+            setStatus('waiting');
+            return;
+          }
           everJoined = true;
+          joinToken = res.token;
           currentTitle = res.title ?? currentTitle;
           setTitle(currentTitle);
           setStartedAt(Date.now() - (res.elapsedMs ?? 0));
@@ -354,6 +366,17 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           refreshLocal();
           broadcastMedia();
         }
+      });
+      socket.on('admitted', (d: { token?: string }) => {
+        joinToken = d?.token;
+        join(socket);
+      });
+      socket.on('denied', (d: { reason?: string }) =>
+        fail(d?.reason === 'ended' ? 'The meeting ended before the host could let you in.' : 'The host did not let you in.', 'kicked'),
+      );
+      socket.on('waiting-state', (s: { enabled: boolean; list: { id: string; name: string }[] }) => {
+        setWaitingRoom(!!s.enabled);
+        setWaitingList(s.list ?? []);
       });
       socket.on('room-layout', (layout: string) => setRoomLayout({ layout, n: Date.now() }));
       socket.on('unmute-request', () => setUnmuteAsk(true));
@@ -499,6 +522,10 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
 
   const muteParticipant = useCallback((id: string) => socketRef.current?.emit('host-mute', { to: id }), []);
   const shareLayout = useCallback((layout: string) => socketRef.current?.emit('host-layout', { layout }), []);
+  const setWaitingRoomEnabled = useCallback((enabled: boolean) => socketRef.current?.emit('host-waiting-room', { enabled }), []);
+  const admit = useCallback((id: string) => socketRef.current?.emit('host-admit', { id }), []);
+  const admitAll = useCallback(() => socketRef.current?.emit('host-admit', { all: true }), []);
+  const deny = useCallback((id: string) => socketRef.current?.emit('host-deny', { id }), []);
   const askUnmute = useCallback((id: string) => socketRef.current?.emit('host-ask-unmute', { to: id }), []);
   const dismissUnmuteAsk = useCallback(() => setUnmuteAsk(false), []);
   const muteAll = useCallback(() => socketRef.current?.emit('host-mute-all'), []);
@@ -510,6 +537,6 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
     status, error, selfId, title, startedAt, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
     audioDeviceId, videoDeviceId, chat, transcript, reactions,
     toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
-    sendChat, sendTranscript, muteParticipant, askUnmute, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
+    sendChat, sendTranscript, muteParticipant, askUnmute, waitingRoom, waitingList, setWaitingRoomEnabled, admit, admitAll, deny, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
   };
 }
