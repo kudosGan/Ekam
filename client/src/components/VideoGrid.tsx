@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import VideoTile, { type TileData } from './VideoTile';
 
 interface Props {
@@ -23,11 +23,68 @@ function useNarrow() {
   return narrow;
 }
 
-export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
+type Layout = 'auto' | 'uniform' | 'fill' | 'speaker';
+const LAYOUTS: { id: Layout; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'uniform', label: 'Uniform tiles (16:9)' },
+  { id: 'fill', label: 'Fill screen' },
+  { id: 'speaker', label: 'Speaker + strip' },
+];
+const GAP = 12;
+
+/** Largest equal 16:9 tile size that fits n tiles in a w x h box. */
+function bestFit(n: number, w: number, h: number) {
+  let best = { width: 0, height: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const tw = Math.min((w - GAP * (cols + 1)) / cols, ((h - GAP * (rows + 1)) / rows) * (16 / 9));
+    if (tw > best.width) best = { width: tw, height: (tw * 9) / 16 };
+  }
+  return { width: Math.max(0, Math.floor(best.width)), height: Math.max(0, Math.floor(best.height)) };
+}
+
+export default function VideoGrid(props: Props) {
+  const [layout, setLayout] = useState<Layout>('auto');
+  return (
+    <div className="relative h-full w-full">
+      <Inner {...props} layout={layout} />
+      {props.tiles.length > 1 && (
+        <select
+          value={layout}
+          onChange={(e) => setLayout(e.target.value as Layout)}
+          aria-label="Layout"
+          className="absolute right-4 top-4 z-10 rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-xs text-white backdrop-blur"
+        >
+          {LAYOUTS.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+function Inner({ tiles, pinnedId, onPin, layout }: Props & { layout: Layout }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, [layout, tiles.length > 4]);
+
   // Spotlight: an explicit pin wins; otherwise automatically spotlight whoever is sharing their screen.
   const narrow = useNarrow();
   const [minimizedId, setMinimizedId] = useState<string | null>(null);
-  const candidate = tiles.length > 1 ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) : undefined;
+  const candidate =
+    tiles.length > 1
+      ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) ?? (layout === 'speaker' ? tiles[0] : undefined)
+      : undefined;
   // A minimized spotlight drops back into the normal grid until it is enlarged again.
   const spotlight = candidate && candidate.id !== minimizedId ? candidate : undefined;
   const pin = (id: string) => {
@@ -54,6 +111,21 @@ export default function VideoGrid({ tiles, pinnedId, onPin }: Props) {
             </div>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  const uniform = layout === 'uniform' || (layout === 'auto' && tiles.length > 4);
+  if (uniform) {
+    const fit = bestFit(tiles.length, size.w, size.h);
+    return (
+      <div ref={boxRef} className="flex h-full w-full flex-wrap content-center items-center justify-center gap-3 overflow-auto p-3">
+        {fit.width > 0 &&
+          tiles.map((t) => (
+            <div key={t.id} style={{ width: fit.width, height: fit.height }} className="shrink-0">
+              <VideoTile tile={t} pinned={false} onPin={() => pin(t.id)} />
+            </div>
+          ))}
       </div>
     );
   }
