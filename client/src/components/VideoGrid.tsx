@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import LayoutPicker from './LayoutPicker';
 import VideoTile, { SpeakingContext, type TileData } from './VideoTile';
 
 interface Props {
@@ -30,13 +31,13 @@ function useNarrow() {
 type Layout = 'auto' | 'uniform' | 'fill' | 'speaker' | 'bottom' | 'float' | 'active' | 'flexible';
 const LAYOUTS: { id: Layout; label: string }[] = [
   { id: 'auto', label: 'Auto' },
-  { id: 'uniform', label: 'Uniform tiles (16:9)' },
-  { id: 'fill', label: 'Fill screen' },
-  { id: 'active', label: 'Active speaker (follows voice)' },
-  { id: 'flexible', label: 'Flexible speaker (gallery after 15s quiet)' },
-  { id: 'speaker', label: 'Spotlight + side strip' },
-  { id: 'bottom', label: 'Spotlight + bottom strip' },
-  { id: 'float', label: 'Spotlight, floating tiles' },
+  { id: 'uniform', label: 'Gallery' },
+  { id: 'fill', label: 'Fill' },
+  { id: 'active', label: 'Speaker' },
+  { id: 'flexible', label: 'Flexible' },
+  { id: 'speaker', label: 'Side strip' },
+  { id: 'bottom', label: 'Bottom strip' },
+  { id: 'float', label: 'Floating' },
 ];
 const GAP = 12;
 const QUIET_MS = 15_000;
@@ -86,18 +87,7 @@ export default function VideoGrid(props: Props) {
             For everyone
           </label>
         )}
-        <select
-          value={layout}
-          onChange={(e) => choose(e.target.value as Layout)}
-          aria-label="Layout"
-          className="rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-xs text-white backdrop-blur"
-        >
-          {LAYOUTS.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.label}
-            </option>
-          ))}
-        </select>
+        <LayoutPicker value={layout} options={LAYOUTS} onChange={(id) => choose(id as Layout)} />
         </div>
       )}
     </div>
