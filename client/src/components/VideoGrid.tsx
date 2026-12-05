@@ -23,12 +23,14 @@ function useNarrow() {
   return narrow;
 }
 
-type Layout = 'auto' | 'uniform' | 'fill' | 'speaker';
+type Layout = 'auto' | 'uniform' | 'fill' | 'speaker' | 'bottom' | 'float';
 const LAYOUTS: { id: Layout; label: string }[] = [
   { id: 'auto', label: 'Auto' },
   { id: 'uniform', label: 'Uniform tiles (16:9)' },
   { id: 'fill', label: 'Fill screen' },
-  { id: 'speaker', label: 'Speaker + strip' },
+  { id: 'speaker', label: 'Spotlight + side strip' },
+  { id: 'bottom', label: 'Spotlight + bottom strip' },
+  { id: 'float', label: 'Spotlight, floating tiles' },
 ];
 const GAP = 12;
 
@@ -83,7 +85,7 @@ function Inner({ tiles, pinnedId, onPin, layout }: Props & { layout: Layout }) {
   const [minimizedId, setMinimizedId] = useState<string | null>(null);
   const candidate =
     tiles.length > 1
-      ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) ?? (layout === 'speaker' ? tiles[0] : undefined)
+      ? tiles.find((t) => t.id === pinnedId) ?? tiles.find((t) => t.screen) ?? (layout === 'speaker' || layout === 'bottom' || layout === 'float' ? tiles[0] : undefined)
       : undefined;
   // A minimized spotlight drops back into the normal grid until it is enlarged again.
   const spotlight = candidate && candidate.id !== minimizedId ? candidate : undefined;
@@ -94,19 +96,35 @@ function Inner({ tiles, pinnedId, onPin, layout }: Props & { layout: Layout }) {
 
   if (spotlight) {
     const others = tiles.filter((t) => t !== spotlight);
-    return (
-      <div className="flex h-full w-full flex-col gap-3 p-3 md:flex-row">
-        <div className="min-h-0 min-w-0 flex-1">
-          <VideoTile
-            tile={spotlight}
-            pinned={spotlight.id === pinnedId}
-            onPin={() => pin(spotlight.id)}
-            onResize={{ minimized: false, toggle: () => setMinimizedId(spotlight.id) }}
-          />
+    const main = (
+      <VideoTile
+        tile={spotlight}
+        pinned={spotlight.id === pinnedId}
+        onPin={() => pin(spotlight.id)}
+        onResize={{ minimized: false, toggle: () => setMinimizedId(spotlight.id) }}
+      />
+    );
+    if (layout === 'float') {
+      return (
+        <div className="relative h-full w-full p-3">
+          {main}
+          <div className="absolute bottom-6 right-6 flex max-w-[70%] gap-2 overflow-x-auto">
+            {others.map((t) => (
+              <div key={t.id} className="aspect-video w-32 shrink-0 shadow-lg md:w-44">
+                <VideoTile tile={t} compact pinned={false} onPin={() => pin(t.id)} />
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex gap-3 overflow-auto md:w-48 md:flex-col">
+      );
+    }
+    const bottom = layout === 'bottom';
+    return (
+      <div className={`flex h-full w-full gap-3 p-3 ${bottom ? 'flex-col' : 'flex-col md:flex-row'}`}>
+        <div className="min-h-0 min-w-0 flex-1">{main}</div>
+        <div className={`flex gap-3 overflow-auto ${bottom ? 'h-28 shrink-0 md:h-32' : 'md:w-48 md:flex-col'}`}>
           {others.map((t) => (
-            <div key={t.id} className="aspect-video w-40 shrink-0 md:w-full">
+            <div key={t.id} className={`aspect-video shrink-0 ${bottom ? 'h-full' : 'w-40 md:w-full'}`}>
               <VideoTile tile={t} compact pinned={false} onPin={() => pin(t.id)} />
             </div>
           ))}
