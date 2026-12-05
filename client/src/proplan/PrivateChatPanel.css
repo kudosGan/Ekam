@@ -1,0 +1,120 @@
+/* Styles for PrivateChatPanel.tsx (Pro plan) */
+
+.pchat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.pchat__to {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--surface-border);
+  font-size: 0.85rem;
+}
+.pchat__to select {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.5rem;
+  background: var(--surface-raised);
+  color: inherit;
+}
+.pchat__list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+.pchat__empty {
+  margin: auto;
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+.pchat__msg {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.75rem;
+  background: var(--surface-raised);
+  font-size: 0.875rem;
+}
+.pchat__msg.is-mine {
+  align-self: flex-end;
+  background: rgb(37 99 235 / 0.35);
+}
+.pchat__msg p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pchat__who {
+  display: block;
+  margin-bottom: 0.1rem;
+  font-size: 0.7rem;
+  opacity: 0.65;
+}
+.pchat__file {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.pchat__file img {
+  max-width: 100%;
+  max-height: 10rem;
+  border-radius: 0.5rem;
+}
+.pchat__file a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #60a5fa;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.pchat__error {
+  margin: 0;
+  padding: 0 0.75rem 0.4rem;
+  font-size: 0.78rem;
+  color: #f87171;
+}
+.pchat__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid var(--surface-border);
+}
+.pchat__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 0.5rem;
+  background: var(--surface-raised);
+  color: inherit;
+  font-size: 0.875rem;
+}
+.pchat__input:disabled {
+  opacity: 0.5;
+}
+.pchat__icon {
+  padding: 0.45rem;
+  border-radius: 0.5rem;
+  background: rgb(127 127 127 / 0.25);
+}
+.pchat__icon:hover:not(:disabled) {
+  background: rgb(127 127 127 / 0.4);
+}
+.pchat__icon:disabled {
+  opacity: 0.4;
+}
+.pchat__icon--send {
+  background: #2563eb;
+  color: #fff;
+}

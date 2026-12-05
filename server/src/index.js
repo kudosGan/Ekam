@@ -20,6 +20,7 @@ import {
   stats,
 } from './rooms.js';
 import { createStaticHandler } from './static.js';
+import { PRO_BUFFER_BYTES, proOnLeave, registerPro, syncPro } from './proplan/index.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 // Comma separated list of allowed origins; unset = reflect any origin (dev only).
@@ -40,6 +41,9 @@ function clientIp(socket) {
   return socket.handshake.address;
 }
 
+// Pro plan: recording notices are only relayed when switched on (npm run dev:pro, or PRO_PLAN=1).
+const PRO_PLAN = process.env.PRO_PLAN === '1';
+
 const REACTIONS = new Set(['👍', '👏', '❤️', '😂', '🎉', '😮', 'art:dog', 'art:love', 'art:listen', 'art:wink', 'art:cat', 'art:squirrel']);
 
 const httpServer = createServer((req, res) => {
@@ -53,11 +57,17 @@ const httpServer = createServer((req, res) => {
   res.end();
 });
 
-const io = new Server(httpServer, { cors: { origin, methods: ['GET', 'POST'] } });
+const io = new Server(httpServer, {
+  cors: { origin, methods: ['GET', 'POST'] },
+  ...(PRO_PLAN ? { maxHttpBufferSize: PRO_BUFFER_BYTES } : {}), // Pro file sharing sends files over the socket
+});
 
 io.on('connection', (socket) => {
   /** @type {string | null} */
   let roomId = null;
+
+  const recordingBy = (r) => [...r.recorders.values()][0] ?? null;
+  const pushRecording = (r, id) => io.to(id).emit('recording-state', { by: recordingBy(r) });
 
   /** Room this socket is waiting to be admitted to (waiting room). */
   let waitingIn = null;
@@ -95,6 +105,8 @@ io.on('connection', (socket) => {
     const r = getRoom(id);
     if (r) {
       io.to(id).emit('cohosts', [...r.cohosts]);
+      if (r.recorders.delete(socket.id)) pushRecording(r, id);
+      if (PRO_PLAN) proOnLeave(io, r, socket.id, id);
       if (r.participants.size === 0) {
         // Nobody is left to admit people: send waiters away (they can simply rejoin, which makes them host).
         for (const wid of r.waiting.keys()) io.to(wid).emit('denied', { reason: 'ended' });
@@ -169,12 +181,16 @@ io.on('connection', (socket) => {
       hostId: result.room.hostId,
       layout: result.room.layout ?? null,
       cohosts: [...result.room.cohosts],
+      recordingBy: recordingBy(result.room),
       token,
       peers: result.peers,
       chat: result.room.chat,
       transcript: result.room.transcript,
     });
+    if (PRO_PLAN) syncPro(io, socket, result.room);
   });
+
+  if (PRO_PLAN) registerPro({ io, socket, room, roomId: () => roomId, isMod });
 
   // Relay WebRTC offers / answers / ICE candidates to one specific peer.
   socket.on('signal', ({ to, data } = {}) => {
@@ -254,6 +270,17 @@ io.on('connection', (socket) => {
     io.to(roomId).emit('host', id);
     io.to(roomId).emit('cohosts', [...r.cohosts]);
     pushWaiting(r);
+  });
+
+  // Pro plan: a host / co-host tells the room they started or stopped recording (the recording itself stays local).
+  socket.on('recording', ({ on } = {}) => {
+    const r = room();
+    if (!PRO_PLAN || !r || !isMod()) return;
+    const had = r.recorders.has(socket.id);
+    if (on && !had) r.recorders.set(socket.id, r.participants.get(socket.id)?.name ?? 'Someone');
+    else if (!on && had) r.recorders.delete(socket.id);
+    else return;
+    pushRecording(r, roomId);
   });
 
   socket.on('host-waiting-room', ({ enabled } = {}) => {

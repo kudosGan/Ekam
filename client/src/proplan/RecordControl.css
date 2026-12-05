@@ -1,0 +1,97 @@
+/* Styles for RecordControl.tsx (Pro plan) */
+
+.rec-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 11px;
+  color: #e5e5e5;
+  transition: background-color 150ms;
+}
+.rec-btn:hover {
+  background: #404040;
+}
+.rec-btn__dot {
+  color: #f87171;
+}
+.rec-btn--on {
+  background: rgb(220 38 38 / 0.25);
+  color: #fca5a5;
+}
+.rec-btn__label {
+  display: none;
+  white-space: nowrap;
+}
+@media (min-width: 1024px) {
+  .rec-btn {
+    padding: 0.5rem 0.75rem;
+  }
+  .rec-btn__label {
+    display: block;
+  }
+}
+
+.rec-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.6);
+}
+.rec-modal__card {
+  width: 100%;
+  max-width: 26rem;
+  padding: 1.25rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 20px 40px rgb(0 0 0 / 0.4);
+}
+.rec-modal__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.rec-modal__list {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+  font-size: 0.875rem;
+  line-height: 1.4rem;
+  color: #a3a3a3;
+}
+.rec-modal__error {
+  margin: 0 0 0.75rem;
+  font-size: 0.8rem;
+  color: #f87171;
+}
+.rec-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.rec-modal__btn {
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  background: #404040;
+  color: #fff;
+  font-size: 0.875rem;
+}
+.rec-modal__btn:hover {
+  background: #525252;
+}
+.rec-modal__btn--primary {
+  background: #dc2626;
+}
+.rec-modal__btn--primary:hover {
+  background: #ef4444;
+}

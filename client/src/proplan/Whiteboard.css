@@ -1,0 +1,70 @@
+/* Styles for Whiteboard.tsx (Pro plan) */
+
+.wb {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.wb__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+.wb__swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid transparent;
+  border-radius: 9999px;
+}
+.wb__swatch.is-on {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.wb__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: rgb(127 127 127 / 0.2);
+}
+.wb__tool:hover {
+  background: rgb(127 127 127 / 0.4);
+}
+.wb__tool.is-on {
+  background: rgb(37 99 235 / 0.4);
+}
+.wb__dot {
+  display: block;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.wb__sep {
+  width: 1px;
+  height: 1.4rem;
+  margin: 0 0.2rem;
+  background: var(--surface-border);
+}
+.wb__grow {
+  flex: 1;
+}
+.wb__stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0.75rem;
+}
+.wb__canvas {
+  display: block;
+  border-radius: 0.5rem;
+  background: #fff;
+  touch-action: none;
+  cursor: crosshair;
+}

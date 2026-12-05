@@ -1,3 +1,5 @@
+import { PRO_PLAN_ENABLED } from '../proplan/config';
+
 // Same origin by default: in dev Vite proxies /socket.io to the signaling server, in production the
 // signaling server also serves the built client. Override with VITE_SERVER_URL for a split deployment.
 export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL || window.location.origin;
@@ -24,10 +26,10 @@ export const APP_NAME = 'Ekam';
 export const TAGLINE = 'One platform. Everyone connected.';
 
 /**
- * MurphyGAN (the local Ollama assistant) is not ready yet. While false, the app never contacts Ollama, never starts
- * speech recognition and never sends transcript lines, so it adds no load to a meeting. Set true to bring it back.
+ * MurphyGAN (the local Ollama assistant) is part of the Pro plan (see ../proplan/config.ts). While it is off, the app never contacts Ollama, never starts
+ * speech recognition and never sends transcript lines, so it adds no load to a meeting. Its control-bar icon always stays; without Pro it opens a "coming soon" panel.
  */
-export const AI_ENABLED = false;
+export const AI_ENABLED = PRO_PLAN_ENABLED;
 
 export const MAX_PARTICIPANTS = 12; // keep in sync with server/src/rooms.js
 

@@ -86,7 +86,7 @@ export function addParticipant(roomId, participant, { create = false, title = ''
   let room = rooms.get(roomId);
   if (!room) {
     if (!create) return { ok: false, error: 'ROOM_NOT_FOUND' };
-    room = { startedAt: Date.now(), title, pw: hashPassword(password), hostId: null, participants: new Map(), chat: [], transcript: [], waitingRoom: false, waiting: new Map(), tokens: new Set(), cohosts: new Set() };
+    room = { startedAt: Date.now(), title, pw: hashPassword(password), hostId: null, participants: new Map(), chat: [], transcript: [], waitingRoom: false, waiting: new Map(), tokens: new Set(), cohosts: new Set(), recorders: new Map() };
     rooms.set(roomId, room);
   } else if (room.pw) {
     if (!password) return { ok: false, error: 'PASSWORD_REQUIRED' };

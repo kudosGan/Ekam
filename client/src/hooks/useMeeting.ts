@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { ICE_SERVERS, SERVER_URL } from '../lib/config';
+import { bindProSocket, handleProEvent } from '../proplan';
 import { isAuthError, type AuthError, type ChatMessage, type JoinPrefs, type MeetingStatus, type Peer, type Reaction, type TranscriptEntry } from '../lib/types';
 
 interface Options {
@@ -29,6 +30,7 @@ interface JoinAck {
   elapsedMs?: number;
   layout?: string | null;
   waiting?: boolean;
+  recordingBy?: string | null;
   cohosts?: string[];
   token?: string;
   hostId?: string;
@@ -64,6 +66,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [unmuteAsk, setUnmuteAsk] = useState(false);
+  const [recordingBy, setRecordingBy] = useState<string | null>(null);
   const [cohostIds, setCohostIds] = useState<string[]>([]);
   const [waitingRoom, setWaitingRoom] = useState(false);
   const [waitingList, setWaitingList] = useState<{ id: string; name: string }[]>([]);
@@ -304,6 +307,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           setSelfId(res.selfId ?? null);
           setHostId(res.hostId ?? null);
           setCohostIds(res.cohosts ?? []);
+          setRecordingBy(res.recordingBy ?? null);
           if (res.layout) setRoomLayout({ layout: res.layout, n: Date.now() });
           setChat(res.chat ?? []);
           setTranscript(res.transcript ?? []);
@@ -338,6 +342,9 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
         reconnectionDelayMax: 4000,
       });
       socketRef.current = socket;
+      // Pro plan: forward `pro:*` events to the Pro store and let it send events back (no-ops when Pro is off).
+      bindProSocket((ev, data) => socket.emit(ev, data));
+      socket.onAny((ev: string, ...args: unknown[]) => ev.startsWith('pro:') && handleProEvent(ev, args));
 
       socket.on('connect', () => {
         connectErrors = 0;
@@ -370,6 +377,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           broadcastMedia();
         }
       });
+      socket.on('recording-state', (s: { by: string | null }) => setRecordingBy(s?.by ?? null));
       socket.on('cohosts', (ids: string[]) => setCohostIds(ids ?? []));
       socket.on('admitted', (d: { token?: string }) => {
         joinToken = d?.token;
@@ -529,6 +537,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const setWaitingRoomEnabled = useCallback((enabled: boolean) => socketRef.current?.emit('host-waiting-room', { enabled }), []);
   const setCohost = useCallback((id: string, on: boolean) => socketRef.current?.emit('host-cohost', { id, on }), []);
   const transferHost = useCallback((id: string) => socketRef.current?.emit('host-transfer', { id }), []);
+  const setRecording = useCallback((on: boolean) => socketRef.current?.emit('recording', { on }), []);
   const admit = useCallback((id: string) => socketRef.current?.emit('host-admit', { id }), []);
   const admitAll = useCallback(() => socketRef.current?.emit('host-admit', { all: true }), []);
   const deny = useCallback((id: string) => socketRef.current?.emit('host-deny', { id }), []);
@@ -543,6 +552,6 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
     status, error, selfId, title, startedAt, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
     audioDeviceId, videoDeviceId, chat, transcript, reactions,
     toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
-    sendChat, sendTranscript, muteParticipant, askUnmute, cohostIds, setCohost, transferHost, waitingRoom, waitingList, setWaitingRoomEnabled, admit, admitAll, deny, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
+    sendChat, sendTranscript, muteParticipant, askUnmute, recordingBy, setRecording, cohostIds, setCohost, transferHost, waitingRoom, waitingList, setWaitingRoomEnabled, admit, admitAll, deny, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
   };
 }

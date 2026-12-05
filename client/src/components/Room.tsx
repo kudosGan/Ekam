@@ -12,6 +12,7 @@ import EndScreen from './EndScreen';
 import MeetingClock from './MeetingClock';
 import VideoGrid from './VideoGrid';
 import type { TileData } from './VideoTile';
+import { BreakoutBanner, ProGate, ProTools, RecordControl, RecordingBanner, useBreakoutFilter } from '../proplan';
 import ControlBar, { type PanelId } from './ControlBar';
 import ParticipantsPanel from './ParticipantsPanel';
 import ChatPanel from './ChatPanel';
@@ -68,6 +69,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
     ];
   }, [selfKey, session.name, m.localStream, m.audioOn, m.videoOn, m.sharing, m.handUp, m.reactions, m.hostId, m.cohostIds, amHost, amMod, peers, m.muteParticipant, m.askUnmute]);
 
+  const shownTiles = useBreakoutFilter(tiles, selfKey);
   const rows = useMemo(() => tiles.map(({ id, name, isLocal, isHost, isCohost, audio, video, hand }) => ({ id, name, isLocal, isHost, isCohost, audio, video, hand })), [tiles]);
 
   const togglePanel = useCallback((p: PanelId) => {
@@ -154,6 +156,10 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
           <WifiOff size={14} /> Connection lost — reconnecting…
         </p>
       )}
+      <ProGate>
+        <RecordingBanner by={m.recordingBy} />
+        <BreakoutBanner selfId={m.selfId} />
+      </ProGate>
       {amMod && m.waitingList.length > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-3 bg-emerald-500/15 px-4 py-1.5 text-xs text-emerald-200" role="status">
           <span className="font-semibold">{m.waitingList[0].name}</span>
@@ -175,7 +181,7 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
 
       <div className="flex min-h-0 flex-1">
         <main className="min-w-0 flex-1">
-          <VideoGrid tiles={tiles} pinnedId={pinnedId} onPin={setPinnedId} amHost={amHost} roomLayout={m.roomLayout} onShareLayout={m.shareLayout} />
+          <VideoGrid tiles={shownTiles} pinnedId={pinnedId} onPin={setPinnedId} amHost={amHost} roomLayout={m.roomLayout} onShareLayout={m.shareLayout} />
         </main>
 
         {open.has('participants') && (
@@ -224,6 +230,12 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
       )}
 
       <ControlBar
+        extra={
+          <ProGate>
+            <RecordControl canRecord={amMod} micStream={m.localStream} onChange={m.setRecording} />
+            <ProTools selfId={m.selfId} amMod={amMod} people={rows.map((r) => ({ id: r.id, name: r.name }))} />
+          </ProGate>
+        }
         audioOn={m.audioOn}
         videoOn={m.videoOn}
         sharing={m.sharing}

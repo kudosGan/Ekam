@@ -27,6 +27,8 @@ interface Props {
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   onLeave: () => void;
+  /** Extra controls (e.g. Pro plan recording) placed before the People button. */
+  extra?: ReactNode;
 }
 
 function Btn({ label, active, danger, disabled, onClick, children }: {
@@ -116,6 +118,7 @@ export default function ControlBar(p: Props) {
             </div>
           </>
         )}
+        {p.extra}
         <Btn label={`People (${p.participantCount})`} active={p.openPanels.has('participants')} onClick={() => p.onTogglePanel('participants')}>
           <Users size={20} />
         </Btn>

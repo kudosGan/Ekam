@@ -1,0 +1,52 @@
+/* Styles for ProTools.tsx (Pro plan) */
+
+.pro-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 11px;
+  color: #e5e5e5;
+  transition: background-color 150ms;
+}
+.pro-btn:hover {
+  background: #404040;
+}
+.pro-btn--on {
+  background: rgb(37 99 235 / 0.3);
+  color: #93c5fd;
+}
+.pro-btn__icon {
+  position: relative;
+  display: inline-flex;
+}
+.pro-btn__badge {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.55rem;
+  min-width: 1rem;
+  padding: 0 0.2rem;
+  border-radius: 9999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1rem;
+  text-align: center;
+}
+.pro-btn__label {
+  display: none;
+  white-space: nowrap;
+}
+@media (min-width: 1280px) {
+  .pro-btn {
+    padding: 0.5rem 0.65rem;
+  }
+  .pro-btn__label {
+    display: block;
+  }
+}
