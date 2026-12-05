@@ -61,5 +61,5 @@ export const AUTH_MESSAGES: Record<AuthError, string> = {
 
 export const isAuthError = (e: unknown): e is AuthError => typeof e === 'string' && e in AUTH_MESSAGES;
 
-export type MeetingStatus = 'connecting' | 'waiting' | 'joined' | 'reconnecting' | 'full' | 'kicked' | 'error';
+export type MeetingStatus = 'connecting' | 'waiting' | 'timeup' | 'joined' | 'reconnecting' | 'full' | 'kicked' | 'error';
 

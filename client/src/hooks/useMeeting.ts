@@ -31,6 +31,7 @@ interface JoinAck {
   layout?: string | null;
   waiting?: boolean;
   recordingBy?: string | null;
+  limit?: { ms: number; remainingMs: number; plan: string };
   cohosts?: string[];
   token?: string;
   hostId?: string;
@@ -66,6 +67,8 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [hostId, setHostId] = useState<string | null>(null);
   const [unmuteAsk, setUnmuteAsk] = useState(false);
+  /** When the meeting's time limit ends (client clock), or null before we know. */
+  const [endsAt, setEndsAt] = useState<number | null>(null);
   const [recordingBy, setRecordingBy] = useState<string | null>(null);
   const [cohostIds, setCohostIds] = useState<string[]>([]);
   const [waitingRoom, setWaitingRoom] = useState(false);
@@ -288,6 +291,8 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
               fail('', 'error');
               authErrorRef.current(code);
             } else if (res.error === 'ROOM_FULL') fail('', 'full');
+            else if (res.error === 'TIME_LIMIT') fail('This meeting reached its time limit and is closed. Start a new meeting to continue.', 'timeup');
+            else if (res.error === 'MONTHLY_LIMIT') fail('The monthly meeting-time limit has been reached.', 'error');
             else fail(res.error === 'INVALID_ROOM' ? 'That room ID is not valid.' : res.error ?? 'Could not join.');
             return;
           }
@@ -308,6 +313,7 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           setHostId(res.hostId ?? null);
           setCohostIds(res.cohosts ?? []);
           setRecordingBy(res.recordingBy ?? null);
+          setEndsAt(res.limit ? Date.now() + res.limit.remainingMs : null);
           if (res.layout) setRoomLayout({ layout: res.layout, n: Date.now() });
           setChat(res.chat ?? []);
           setTranscript(res.transcript ?? []);
@@ -376,6 +382,11 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
           refreshLocal();
           broadcastMedia();
         }
+      });
+      socket.on('time-warning', (d: { remainingMs: number }) => setEndsAt(Date.now() + d.remainingMs));
+      socket.on('time-up', (d: { limitMs: number; plan: string }) => {
+        const hours = Math.round((d.limitMs / 3_600_000) * 10) / 10;
+        fail(`This meeting reached the ${hours}-hour limit of the ${d.plan} plan.`, 'timeup');
       });
       socket.on('recording-state', (s: { by: string | null }) => setRecordingBy(s?.by ?? null));
       socket.on('cohosts', (ids: string[]) => setCohostIds(ids ?? []));
@@ -552,6 +563,6 @@ export function useMeeting({ roomId, name, prefs, password, title: initialTitle,
     status, error, selfId, title, startedAt, hostId, localStream, peers, audioOn, videoOn, sharing, hasMic, handUp,
     audioDeviceId, videoDeviceId, chat, transcript, reactions,
     toggleAudio, toggleVideo, toggleShare, switchMic, switchCamera, toggleHand, sendReaction,
-    sendChat, sendTranscript, muteParticipant, askUnmute, recordingBy, setRecording, cohostIds, setCohost, transferHost, waitingRoom, waitingList, setWaitingRoomEnabled, admit, admitAll, deny, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
+    sendChat, sendTranscript, muteParticipant, askUnmute, endsAt, recordingBy, setRecording, cohostIds, setCohost, transferHost, waitingRoom, waitingList, setWaitingRoomEnabled, admit, admitAll, deny, roomLayout, shareLayout, unmuteAsk, dismissUnmuteAsk, muteAll, removeParticipant, leave,
   };
 }

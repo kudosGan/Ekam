@@ -90,6 +90,18 @@ client: `VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` (see `.env
 | `PORT` | server | `3001` |
 | `CLIENT_ORIGIN` | server (comma list) | any origin (set it when client and server are on different origins) |
 | `STATIC_DIR` | server | `../client/dist` if present |
+| `MEETING_LIMIT_FREE_MIN` | server | `120` (free plan: 2 hours per meeting) |
+| `MEETING_LIMIT_PRO_MIN` | server | `240` (Pro plan: 4 hours per meeting) |
+| `MONTHLY_LIMIT_HOURS` | server | `0` = off. Not enforced yet, see below |
+
+### Meeting time limits
+Each meeting is limited to 2 hours on the free plan and 4 hours on the Pro plan (`PRO_PLAN=1`). Only time with at least
+one person in the meeting counts. Everyone sees a countdown in the last 15 minutes (warnings at 15, 5 and 1 minute), then
+the server ends the meeting and closes it. The logic is in `server/src/limits.js`.
+
+A **monthly limit** (hours of meetings per account per month) is left for the developer: it needs accounts and stored
+usage, which the app does not have yet. `monthlyQuotaExceeded()` in `server/src/limits.js` is the hook (it always allows
+for now) and the join handler already calls it when a meeting is created. The comments there explain how to switch it on.
 
 Ollama endpoint and model tag are changed in the app (AI panel → gear icon) and stored in `localStorage`.
 

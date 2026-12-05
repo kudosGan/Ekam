@@ -1,0 +1,73 @@
+/* Styles for WaitingRoomSection.tsx (Pro plan) */
+
+.wr {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+.wr__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.wr__hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  opacity: 0.65;
+}
+.wr__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--surface-raised);
+  font-size: 0.875rem;
+}
+.wr__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wr__btn {
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+  background: rgb(127 127 127 / 0.3);
+  color: inherit;
+  font-size: 0.75rem;
+}
+.wr__btn--admit {
+  background: #059669;
+  color: #fff;
+}
+.wr__btn--admit:hover {
+  background: #10b981;
+}
+.wr__btn--deny:hover {
+  background: #dc2626;
+  color: #fff;
+}
+.wr__all {
+  padding: 0.4rem;
+  border-radius: 0.5rem;
+  background: rgb(127 127 127 / 0.25);
+  font-size: 0.75rem;
+}
+.wr__all:hover {
+  background: rgb(127 127 127 / 0.4);
+}

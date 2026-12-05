@@ -12,6 +12,7 @@ import {
   checkAccess,
   clearFailures,
   getRoom,
+  listRooms,
   isLocked,
   isValidRoomId,
   pushHistory,
@@ -20,7 +21,9 @@ import {
   stats,
 } from './rooms.js';
 import { createStaticHandler } from './static.js';
+import { limitMsFor, monthlyQuotaExceeded, planOf, remainingMs, startLimitTicker } from './limits.js';
 import { PRO_BUFFER_BYTES, proOnLeave, registerPro, syncPro } from './proplan/index.js';
+import { registerWaitingRoom } from './proplan/waitingRoom.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 // Comma separated list of allowed origins; unset = reflect any origin (dev only).
@@ -154,6 +157,9 @@ io.on('connection', (socket) => {
       return ack({ ok: true, waiting: true });
     }
 
+    if (getRoom(payload.roomId)?.closed) return ack({ ok: false, error: 'TIME_LIMIT' });
+    if (payload.create && !getRoom(payload.roomId) && monthlyQuotaExceeded(null)) return ack({ ok: false, error: 'MONTHLY_LIMIT' });
+
     const result = addParticipant(payload.roomId, participant, {
       create: !!payload.create,
       title: cleanTitle(payload.title),
@@ -182,6 +188,7 @@ io.on('connection', (socket) => {
       layout: result.room.layout ?? null,
       cohosts: [...result.room.cohosts],
       recordingBy: recordingBy(result.room),
+      limit: { ms: limitMsFor(result.room), remainingMs: remainingMs(result.room), plan: planOf(result.room) },
       token,
       peers: result.peers,
       chat: result.room.chat,
@@ -190,7 +197,10 @@ io.on('connection', (socket) => {
     if (PRO_PLAN) syncPro(io, socket, result.room);
   });
 
-  if (PRO_PLAN) registerPro({ io, socket, room, roomId: () => roomId, isMod });
+  if (PRO_PLAN) {
+    registerPro({ io, socket, room, roomId: () => roomId, isMod });
+    registerWaitingRoom({ io, socket, room, isMod, admit, pushWaiting });
+  }
 
   // Relay WebRTC offers / answers / ICE candidates to one specific peer.
   socket.on('signal', ({ to, data } = {}) => {
@@ -283,29 +293,6 @@ io.on('connection', (socket) => {
     pushRecording(r, roomId);
   });
 
-  socket.on('host-waiting-room', ({ enabled } = {}) => {
-    const r = room();
-    if (!r || !isMod()) return;
-    r.waitingRoom = !!enabled;
-    if (!r.waitingRoom) for (const wid of [...r.waiting.keys()]) admit(r, wid); // turning it off lets everyone in
-    pushWaiting(r);
-  });
-
-  socket.on('host-admit', ({ id, all } = {}) => {
-    const r = room();
-    if (!r || !isMod()) return;
-    if (all) for (const wid of [...r.waiting.keys()]) admit(r, wid);
-    else if (typeof id === 'string') admit(r, id);
-    pushWaiting(r);
-  });
-
-  socket.on('host-deny', ({ id } = {}) => {
-    const r = room();
-    if (!r || !isMod() || typeof id !== 'string' || !r.waiting.delete(id)) return;
-    io.to(id).emit('denied', { reason: 'denied' });
-    pushWaiting(r);
-  });
-
   socket.on('host-ask-unmute', ({ to } = {}) => {
     if (isMod() && typeof to === 'string' && to !== socket.id && sameRoom(to)) io.to(to).emit('unmute-request');
   });
@@ -327,6 +314,8 @@ io.on('connection', (socket) => {
   socket.on('leave', leave);
   socket.on('disconnect', leave);
 });
+
+startLimitTicker(io, listRooms);
 
 httpServer.listen(PORT, () => {
   console.log(`Signaling server listening on http://localhost:${PORT} (max ${MAX_PARTICIPANTS} per room)`);

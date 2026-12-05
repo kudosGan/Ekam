@@ -10,9 +10,10 @@ import { useAssistant } from '../hooks/useAssistant';
 import { buildNotesMarkdown, downloadText } from '../lib/notes';
 import EndScreen from './EndScreen';
 import MeetingClock from './MeetingClock';
+import TimeLimitBanner from './TimeLimitBanner';
 import VideoGrid from './VideoGrid';
 import type { TileData } from './VideoTile';
-import { BreakoutBanner, ProGate, ProTools, RecordControl, RecordingBanner, useBreakoutFilter } from '../proplan';
+import { BreakoutBanner, ProGate, ProTools, RecordControl, RecordingBanner, useBreakoutFilter, WaitingBanner, WaitingRoomSection } from '../proplan';
 import ControlBar, { type PanelId } from './ControlBar';
 import ParticipantsPanel from './ParticipantsPanel';
 import ChatPanel from './ChatPanel';
@@ -110,6 +111,13 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
   if (m.status === 'error') {
     return <StatusScreen title="Couldn’t join" action={back}>{m.error ?? 'Something went wrong.'}</StatusScreen>;
   }
+  if (m.status === 'timeup') {
+    return (
+      <StatusScreen title="Time limit reached" action={back}>
+        {m.error}
+      </StatusScreen>
+    );
+  }
   if (m.status === 'waiting') {
     return (
       <StatusScreen title="Waiting for the host" action={<button className="btn btn-ghost" onClick={leave}>Leave</button>}>
@@ -156,19 +164,15 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
           <WifiOff size={14} /> Connection lost — reconnecting…
         </p>
       )}
+      <TimeLimitBanner endsAt={m.endsAt} />
       <ProGate>
         <RecordingBanner by={m.recordingBy} />
         <BreakoutBanner selfId={m.selfId} />
       </ProGate>
-      {amMod && m.waitingList.length > 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-3 bg-emerald-500/15 px-4 py-1.5 text-xs text-emerald-200" role="status">
-          <span className="font-semibold">{m.waitingList[0].name}</span>
-          {m.waitingList.length > 1 && <span>and {m.waitingList.length - 1} more</span>}
-          <span>{m.waitingList.length > 1 ? 'are' : 'is'} waiting to join.</span>
-          <button className="underline" onClick={() => m.admit(m.waitingList[0].id)}>Admit {m.waitingList.length > 1 ? 'first' : ''}</button>
-          {m.waitingList.length > 1 && <button className="underline" onClick={m.admitAll}>Admit all</button>}
-          <button className="underline" onClick={() => m.deny(m.waitingList[0].id)}>Deny</button>
-        </div>
+      {amMod && (
+        <ProGate>
+          <WaitingBanner waiting={m.waitingList} onAdmit={m.admit} onAdmitAll={m.admitAll} onDeny={m.deny} />
+        </ProGate>
       )}
       {m.unmuteAsk && (
         <p className="flex items-center justify-center gap-3 bg-blue-500/15 px-4 py-1.5 text-xs text-blue-200" role="status">
@@ -194,12 +198,18 @@ export default function Room({ session, theme, onToggleTheme, onLeave, onAuthFai
             onTransferHost={m.transferHost}
             onMute={m.muteParticipant}
             onAskUnmute={m.askUnmute}
-            waitingRoom={m.waitingRoom}
-            waiting={m.waitingList}
-            onToggleWaitingRoom={m.setWaitingRoomEnabled}
-            onAdmit={m.admit}
-            onAdmitAll={m.admitAll}
-            onDeny={m.deny}
+            moderationExtra={
+              <ProGate>
+                <WaitingRoomSection
+                  enabled={m.waitingRoom}
+                  waiting={m.waitingList}
+                  onToggle={m.setWaitingRoomEnabled}
+                  onAdmit={m.admit}
+                  onAdmitAll={m.admitAll}
+                  onDeny={m.deny}
+                />
+              </ProGate>
+            }
             onMuteAll={m.muteAll}
             onRemove={m.removeParticipant}
             onClose={() => togglePanel('participants')}

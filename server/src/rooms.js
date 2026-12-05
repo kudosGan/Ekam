@@ -1,3 +1,4 @@
+import { markActive, markIdle } from './limits.js';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export const MAX_PARTICIPANTS = 12; // keep in sync with client/src/lib/config.ts
@@ -28,6 +29,11 @@ export function cleanPassword(password) {
 
 export function cleanText(text, max = 2000) {
   return typeof text === 'string' ? text.trim().slice(0, max) : '';
+}
+
+/** All rooms (used by the time-limit ticker). */
+export function listRooms() {
+  return rooms;
 }
 
 export function getRoom(roomId) {
@@ -96,6 +102,7 @@ export function addParticipant(roomId, participant, { create = false, title = ''
   room.emptySince = null;
   const peers = [...room.participants.values()];
   room.participants.set(participant.id, participant);
+  markActive(room);
   if (!room.hostId) room.hostId = participant.id;
   return { ok: true, room, peers };
 }
@@ -128,6 +135,7 @@ export function removeParticipant(roomId, socketId) {
     // Keep the empty room around so people can rejoin (refresh, dropped connection, late joiner).
     room.hostId = null;
     room.emptySince = Date.now();
+    markIdle(room);
     return undefined;
   }
   if (room.hostId === socketId) {

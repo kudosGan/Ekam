@@ -1,0 +1,17 @@
+/* Styles for WaitingBanner.tsx (Pro plan) */
+
+.wr-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.375rem 1rem;
+  background: rgb(16 185 129 / 0.15);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: #a7f3d0;
+}
+.wr-banner button {
+  text-decoration: underline;
+}
